@@ -20,7 +20,7 @@ var lines: Array[String] = []
 
 var screen: ColorRect
 var status_label: Label
-var log_label: Label
+var log_label: RichTextLabel
 var command_row: HBoxContainer
 var continue_button: Button
 var player_hp_label: Label
@@ -31,6 +31,9 @@ var player_stats_label: Label
 var enemy_stats_label: Label
 var player_guard_label: Label
 var enemy_guard_label: Label
+var player_magic_label: Label
+var player_magic_bar: ProgressBar
+var heavy_button: Button
 
 
 func _ready() -> void:
@@ -58,8 +61,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_1, KEY_ENTER, KEY_SPACE:
 			_on_action("attack")
 		KEY_2:
-			_on_action("defend")
+			_on_action("heavy")
 		KEY_3:
+			_on_action("defend")
+		KEY_4:
 			_on_action("flee")
 		_:
 			return
@@ -83,12 +88,12 @@ func begin(bandit: Area2D) -> void:
 	_run()
 
 
-func roll_hit(attacker: Node, defender: Node) -> Dictionary:
+func roll_hit(attacker: Node, defender: Node, power: float = 1.0, bonus: int = 0) -> Dictionary:
 	var dodge_chance := clampf(float(defender.luck) * DODGE_PER_LUCK, 0.0, 0.35)
 	if randf() < dodge_chance:
 		return {"dodged": true, "crit": false, "blocked": false, "damage": 0}
 
-	var damage := int(attacker.strength) + randi_range(0, DAMAGE_SPREAD)
+	var damage := int(round(float(int(attacker.strength) + randi_range(0, DAMAGE_SPREAD) + bonus) * power))
 	var crit := randf() < clampf(float(attacker.luck) * CRIT_PER_LUCK, 0.0, 0.5)
 	if crit:
 		damage = int(round(float(damage) * CRIT_MULTIPLIER))
@@ -115,7 +120,12 @@ func _run() -> void:
 					await _finish("flee")
 					return
 			elif action == "attack":
-				_strike(player, enemy, true)
+				_strike(player, enemy, true, false)
+				_add_mastery_exp()
+			elif action == "heavy":
+				player.magic -= player.HEAVY_STRIKE_COST
+				_log("Heavy Sword Strike spends %d Magic." % player.HEAVY_STRIKE_COST)
+				_strike(player, enemy, true, true)
 			elif action == "defend":
 				player.defending = true
 				_log("You guard. The next hit is halved.")
@@ -146,7 +156,7 @@ func _player_goes_first() -> bool:
 func _choose_player_action() -> String:
 	_show_commands()
 	_set_commands_enabled(true)
-	status_label.text = "Your turn    1 Attack    2 Defend    3 Flee"
+	status_label.text = "Your turn    1 Attack    2 Heavy Strike    3 Defend    4 Flee"
 	waiting_for_player = true
 	var action: String = await action_chosen
 	return action
@@ -154,6 +164,10 @@ func _choose_player_action() -> String:
 
 func _on_action(action: String) -> void:
 	if not waiting_for_player:
+		return
+	if action == "heavy" and int(player.magic) < player.HEAVY_STRIKE_COST:
+		_log("Not enough Magic. Heavy Sword Strike costs %d." % player.HEAVY_STRIKE_COST)
+		_set_commands_enabled(true)
 		return
 	waiting_for_player = false
 	_set_commands_enabled(false)
@@ -180,11 +194,27 @@ func _try_flee() -> bool:
 	return false
 
 
-func _strike(attacker: Node, defender: Node, player_attacking: bool) -> void:
-	var hit := roll_hit(attacker, defender)
+func _add_mastery_exp() -> void:
+	var gained: int = player.gain_mastery_experience(1)
+	_log("Sword Mastery gains 1 exp. %s" % player.mastery_text())
+	if gained > 0:
+		_log("Sword Mastery reaches level %d. Sword damage +%d." % [player.mastery_level, player.mastery_level])
+	_refresh()
+
+
+func _strike(attacker: Node, defender: Node, player_attacking: bool, heavy: bool = false) -> void:
+	var bonus := 0
+	var power := 1.0
+	if player_attacking:
+		bonus = int(player.mastery_level)
+		if heavy:
+			power = 2.0
+	var hit := roll_hit(attacker, defender, power, bonus)
 	defender.defending = false
 	if hit.dodged:
-		if player_attacking:
+		if player_attacking and heavy:
+			_log("%s dodges Heavy Sword Strike. Luck %d." % [enemy.display_name, defender.luck])
+		elif player_attacking:
 			_log("%s dodges. Luck %d." % [enemy.display_name, defender.luck])
 		else:
 			_log("You dodge. Luck %d." % defender.luck)
@@ -192,7 +222,16 @@ func _strike(attacker: Node, defender: Node, player_attacking: bool) -> void:
 		return
 
 	defender.health = maxi(0, int(defender.health) - int(hit.damage))
-	if player_attacking:
+	if player_attacking and heavy:
+		if hit.crit and hit.blocked:
+			_log("Heavy Sword Strike critically hits for %d, and %s was guarding." % [hit.damage, enemy.display_name])
+		elif hit.crit:
+			_log("Heavy Sword Strike critically hits for %d." % hit.damage)
+		elif hit.blocked:
+			_log("Heavy Sword Strike hits %s for %d through a guard." % [enemy.display_name, hit.damage])
+		else:
+			_log("Heavy Sword Strike hits %s for %d." % [enemy.display_name, hit.damage])
+	elif player_attacking:
 		if hit.crit and hit.blocked:
 			_log("Critical hit for %d, and %s was guarding. Luck %d." % [hit.damage, enemy.display_name, attacker.luck])
 		elif hit.crit:
@@ -221,9 +260,14 @@ func _finish(result: String) -> void:
 	match result:
 		"win":
 			_log("%s falls." % enemy.display_name)
+			var levels_gained: int = player.gain_experience(player.VICTORY_EXP)
+			_log("You gain %d experience. %s" % [player.VICTORY_EXP, player.experience_text()])
+			if levels_gained > 0:
+				_log(player.level_up_text(levels_gained))
 			status_label.text = "Victory"
 			continue_button.text = "Continue"
-			enemy.mark_defeated()
+			enemy.health = enemy.max_health()
+			enemy.defending = false
 		"lose":
 			_log("You fall.")
 			status_label.text = "Defeated"
@@ -280,9 +324,16 @@ func _pause(seconds: float) -> void:
 
 func _log(text: String) -> void:
 	lines.append(text)
-	while lines.size() > 6:
+	while lines.size() > 40:
 		lines.remove_at(0)
 	log_label.text = "\n".join(lines)
+	call_deferred("_follow_log")
+
+
+func _follow_log() -> void:
+	if log_label == null:
+		return
+	log_label.scroll_to_line(maxi(log_label.get_line_count() - 1, 0))
 
 
 func _refresh() -> void:
@@ -296,7 +347,11 @@ func _refresh() -> void:
 	enemy_bar.value = enemy.health
 	_tint_bar(player_bar, float(player.health) / float(maxi(player.max_health(), 1)))
 	_tint_bar(enemy_bar, float(enemy.health) / float(maxi(enemy.max_health(), 1)))
-	player_stats_label.text = "Strength %d    Speed %d\nVitality %d    Luck %d" % [player.strength, player.speed, player.vitality, player.luck]
+	player_stats_label.text = "Level %d    Sword Mastery %d\nStrength %d    Speed %d\nVitality %d    Luck %d" % [player.level, player.mastery_level, player.strength, player.speed, player.vitality, player.luck]
+	if player_magic_label:
+		player_magic_label.text = "Magic  %d / %d" % [player.magic, player.max_magic()]
+		player_magic_bar.max_value = player.max_magic()
+		player_magic_bar.value = player.magic
 	enemy_stats_label.text = "Strength %d    Speed %d\nVitality %d    Luck %d" % [enemy.strength, enemy.speed, enemy.vitality, enemy.luck]
 	player_guard_label.text = "Guarding" if player.defending else ""
 	enemy_guard_label.text = "Guarding" if enemy.defending else ""
@@ -322,7 +377,10 @@ func _show_commands() -> void:
 func _set_commands_enabled(enabled: bool) -> void:
 	for child in command_row.get_children():
 		if child is Button:
-			child.disabled = not enabled
+			if child == heavy_button:
+				child.disabled = (not enabled) or int(player.magic) < player.HEAVY_STRIKE_COST
+			else:
+				child.disabled = not enabled
 
 
 func _build() -> void:
@@ -334,10 +392,11 @@ func _build() -> void:
 
 	var panel := Panel.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -470.0
-	panel.offset_top = -280.0
-	panel.offset_right = 470.0
-	panel.offset_bottom = 280.0
+	panel.offset_left = -560.0
+	panel.offset_top = -360.0
+	panel.offset_right = 560.0
+	panel.offset_bottom = 360.0
+	panel.clip_contents = true
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.10, 0.11, 0.14, 0.98), Color(0.85, 0.72, 0.38)))
 	screen.add_child(panel)
 
@@ -368,8 +427,8 @@ func _build() -> void:
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(cards)
 
-	var player_card := _fighter_card("You", Color(0.95, 0.82, 0.25))
-	var enemy_card := _fighter_card("Bandit", Color(0.86, 0.28, 0.22))
+	var player_card := _fighter_card("You", Color(0.95, 0.82, 0.25), true)
+	var enemy_card := _fighter_card("Bandit", Color(0.86, 0.28, 0.22), false)
 	cards.add_child(player_card.panel)
 	cards.add_child(enemy_card.panel)
 	player_hp_label = player_card.hp
@@ -380,22 +439,29 @@ func _build() -> void:
 	enemy_stats_label = enemy_card.stats
 	player_guard_label = player_card.guard
 	enemy_guard_label = enemy_card.guard
+	player_magic_label = player_card.magic_label
+	player_magic_bar = player_card.magic_bar
 
-	var log_panel := Panel.new()
-	log_panel.custom_minimum_size = Vector2(0, 132)
-	log_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.07, 0.08, 0.1, 1), Color(0.28, 0.3, 0.34)))
-	box.add_child(log_panel)
-
-	log_label = Label.new()
-	log_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	log_label.offset_left = 14.0
-	log_label.offset_top = 10.0
-	log_label.offset_right = -14.0
-	log_label.offset_bottom = -10.0
+	log_label = RichTextLabel.new()
+	log_label.bbcode_enabled = false
+	log_label.scroll_active = true
+	log_label.scroll_following = true
+	log_label.fit_content = false
+	log_label.selection_enabled = false
 	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	log_label.add_theme_font_size_override("font_size", 16)
-	log_label.add_theme_color_override("font_color", Color(0.9, 0.9, 0.92))
-	log_panel.add_child(log_label)
+	log_label.clip_contents = true
+	log_label.custom_minimum_size = Vector2(0, 180)
+	log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	log_label.add_theme_font_size_override("normal_font_size", 18)
+	log_label.add_theme_color_override("default_color", Color(0.9, 0.9, 0.92))
+	var log_style := _panel_style(Color(0.07, 0.08, 0.1, 1), Color(0.28, 0.3, 0.34))
+	log_style.content_margin_left = 14
+	log_style.content_margin_right = 14
+	log_style.content_margin_top = 10
+	log_style.content_margin_bottom = 10
+	log_label.add_theme_stylebox_override("normal", log_style)
+	box.add_child(log_label)
 
 	command_row = HBoxContainer.new()
 	command_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -403,12 +469,15 @@ func _build() -> void:
 	box.add_child(command_row)
 
 	var attack := _command_button("Attack  [1]", Color(0.75, 0.36, 0.26))
-	var defend := _command_button("Defend  [2]", Color(0.28, 0.48, 0.72))
-	var flee := _command_button("Flee  [3]", Color(0.36, 0.38, 0.44))
+	heavy_button = _command_button("Heavy Strike  [2]", Color(0.62, 0.36, 0.82))
+	var defend := _command_button("Defend  [3]", Color(0.28, 0.48, 0.72))
+	var flee := _command_button("Flee  [4]", Color(0.36, 0.38, 0.44))
 	attack.pressed.connect(func() -> void: _on_action("attack"))
+	heavy_button.pressed.connect(func() -> void: _on_action("heavy"))
 	defend.pressed.connect(func() -> void: _on_action("defend"))
 	flee.pressed.connect(func() -> void: _on_action("flee"))
 	command_row.add_child(attack)
+	command_row.add_child(heavy_button)
 	command_row.add_child(defend)
 	command_row.add_child(flee)
 
@@ -418,10 +487,10 @@ func _build() -> void:
 	box.add_child(continue_button)
 
 
-func _fighter_card(card_name: String, accent: Color) -> Dictionary:
+func _fighter_card(card_name: String, accent: Color, show_magic: bool) -> Dictionary:
 	var panel := Panel.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(380, 168)
+	panel.custom_minimum_size = Vector2(380, 228 if show_magic else 168)
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.14, 0.15, 0.18, 1), accent))
 
 	var box := VBoxContainer.new()
@@ -457,6 +526,26 @@ func _fighter_card(card_name: String, accent: Color) -> Dictionary:
 	bar.add_theme_stylebox_override("fill", fill)
 	box.add_child(bar)
 
+	var magic_label: Label = null
+	var magic_bar: ProgressBar = null
+	if show_magic:
+		magic_label = Label.new()
+		magic_label.add_theme_font_size_override("font_size", 16)
+		magic_label.add_theme_color_override("font_color", Color(0.78, 0.8, 0.98))
+		box.add_child(magic_label)
+		magic_bar = ProgressBar.new()
+		magic_bar.custom_minimum_size = Vector2(0, 16)
+		magic_bar.show_percentage = false
+		var magic_background := StyleBoxFlat.new()
+		magic_background.bg_color = Color(0.08, 0.08, 0.1)
+		magic_background.set_corner_radius_all(4)
+		var magic_fill := StyleBoxFlat.new()
+		magic_fill.bg_color = Color(0.45, 0.55, 0.95)
+		magic_fill.set_corner_radius_all(4)
+		magic_bar.add_theme_stylebox_override("background", magic_background)
+		magic_bar.add_theme_stylebox_override("fill", magic_fill)
+		box.add_child(magic_bar)
+
 	var stats := Label.new()
 	stats.add_theme_font_size_override("font_size", 15)
 	stats.add_theme_color_override("font_color", Color(0.8, 0.8, 0.84))
@@ -467,14 +556,22 @@ func _fighter_card(card_name: String, accent: Color) -> Dictionary:
 	guard.add_theme_color_override("font_color", Color(0.55, 0.78, 0.95))
 	box.add_child(guard)
 
-	return {"panel": panel, "hp": hp, "bar": bar, "stats": stats, "guard": guard}
+	return {
+		"panel": panel,
+		"hp": hp,
+		"bar": bar,
+		"stats": stats,
+		"guard": guard,
+		"magic_label": magic_label,
+		"magic_bar": magic_bar,
+	}
 
 
 func _command_button(text: String, color: Color) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(160, 46)
+	button.custom_minimum_size = Vector2(200, 46)
 	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96))
 	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.55, 0.58))

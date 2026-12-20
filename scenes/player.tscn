@@ -17,6 +17,6 @@ color = Color(0.95, 0.82, 0.25, 1)
 polygon = PackedVector2Array(-14, -12, 18, 0, -14, 12)
 
 [node name="Camera2D" type="Camera2D" parent="."]
-zoom = Vector2(1.4, 1.4)
+zoom = Vector2(2.1, 2.1)
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
