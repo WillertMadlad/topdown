@@ -59,7 +59,7 @@ func _add_wall(area: Rect2) -> void:
 func _add_hint() -> void:
 	var layer := CanvasLayer.new()
 	var label := Label.new()
-	label.text = "WASD or arrows to move    Tab for stats"
+	label.text = "WASD to move    Touch the bandit to fight    Tab for stats"
 	label.position = Vector2(16, 12)
 	label.add_theme_font_size_override("font_size", 20)
 	label.add_theme_color_override("font_color", Color.WHITE)

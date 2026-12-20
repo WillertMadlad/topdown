@@ -29,12 +29,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key.pressed or key.echo:
 		return
 
+	if _combat_active():
+		return
+
 	if key.keycode == KEY_TAB:
 		_set_open(not is_open)
 		get_viewport().set_input_as_handled()
 	elif is_open and key.keycode == KEY_ESCAPE:
 		_set_open(false)
 		get_viewport().set_input_as_handled()
+
+
+func _combat_active() -> bool:
+	var combat := get_parent().get_node_or_null("Combat")
+	return combat != null and combat.fighting
 
 
 func _set_open(show_menu: bool) -> void:
@@ -50,10 +58,10 @@ func _refresh() -> void:
 	value_labels["speed"].text = str(player.speed)
 	value_labels["vitality"].text = str(player.vitality)
 	value_labels["luck"].text = str(player.luck)
-	detail_labels["strength"].text = "How hard you hit."
-	detail_labels["speed"].text = "Movement %d." % int(player.move_speed())
-	detail_labels["vitality"].text = "Health %d." % player.max_health()
-	detail_labels["luck"].text = "Turns chance in your favor."
+	detail_labels["strength"].text = "Adds to attack damage."
+	detail_labels["speed"].text = "Movement %d. Higher acts first." % int(player.move_speed())
+	detail_labels["vitality"].text = "Health %d / %d." % [player.health, player.max_health()]
+	detail_labels["luck"].text = "Critical hits, dodges, and escape."
 
 
 func _build_menu() -> void:

@@ -1,0 +1,501 @@
+extends CanvasLayer
+
+const CRIT_PER_LUCK := 0.02
+const DODGE_PER_LUCK := 0.015
+const FLEE_BASE := 0.35
+const FLEE_PER_SPEED := 0.05
+const FLEE_PER_LUCK := 0.02
+const DAMAGE_SPREAD := 3
+const CRIT_MULTIPLIER := 1.5
+const GUARD_MULTIPLIER := 0.5
+
+signal action_chosen(action: String)
+
+var player: CharacterBody2D
+var enemy: Area2D
+var fighting := false
+var waiting_for_player := false
+var outcome_ready := false
+var lines: Array[String] = []
+
+var screen: ColorRect
+var status_label: Label
+var log_label: Label
+var command_row: HBoxContainer
+var continue_button: Button
+var player_hp_label: Label
+var enemy_hp_label: Label
+var player_bar: ProgressBar
+var enemy_bar: ProgressBar
+var player_stats_label: Label
+var enemy_stats_label: Label
+var player_guard_label: Label
+var enemy_guard_label: Label
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 30
+	player = get_parent().get_node("Player")
+	_build()
+	screen.visible = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not waiting_for_player or not event is InputEventKey:
+		return
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return
+
+	if outcome_ready:
+		if key.keycode == KEY_ENTER or key.keycode == KEY_SPACE or key.keycode == KEY_ESCAPE:
+			_on_action("continue")
+			get_viewport().set_input_as_handled()
+		return
+
+	match key.keycode:
+		KEY_1, KEY_ENTER, KEY_SPACE:
+			_on_action("attack")
+		KEY_2:
+			_on_action("defend")
+		KEY_3:
+			_on_action("flee")
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+
+func begin(bandit: Area2D) -> void:
+	if fighting or bandit.defeated:
+		return
+	enemy = bandit
+	player.defending = false
+	enemy.defending = false
+	player.in_combat = true
+	fighting = true
+	outcome_ready = false
+	waiting_for_player = false
+	lines.clear()
+	screen.visible = true
+	_show_commands()
+	_refresh()
+	_run()
+
+
+func roll_hit(attacker: Node, defender: Node) -> Dictionary:
+	var dodge_chance := clampf(float(defender.luck) * DODGE_PER_LUCK, 0.0, 0.35)
+	if randf() < dodge_chance:
+		return {"dodged": true, "crit": false, "blocked": false, "damage": 0}
+
+	var damage := int(attacker.strength) + randi_range(0, DAMAGE_SPREAD)
+	var crit := randf() < clampf(float(attacker.luck) * CRIT_PER_LUCK, 0.0, 0.5)
+	if crit:
+		damage = int(round(float(damage) * CRIT_MULTIPLIER))
+	damage = maxi(1, damage)
+
+	var blocked := bool(defender.defending)
+	if blocked:
+		damage = maxi(1, int(round(float(damage) * GUARD_MULTIPLIER)))
+	return {"dodged": false, "crit": crit, "blocked": blocked, "damage": damage}
+
+
+func _run() -> void:
+	var players_turn := _player_goes_first()
+	if players_turn:
+		_log("Your Speed %d acts before %s's Speed %d." % [player.speed, enemy.display_name, enemy.speed])
+	else:
+		_log("%s's Speed %d acts before your Speed %d." % [enemy.display_name, enemy.speed, player.speed])
+
+	while fighting and player.health > 0 and enemy.health > 0:
+		if players_turn:
+			var action: String = await _choose_player_action()
+			if action == "flee":
+				if _try_flee():
+					await _finish("flee")
+					return
+			elif action == "attack":
+				_strike(player, enemy, true)
+			elif action == "defend":
+				player.defending = true
+				_log("You guard. The next hit is halved.")
+				_refresh()
+		else:
+			_set_commands_enabled(false)
+			status_label.text = "%s's turn" % enemy.display_name
+			await _pause(0.45)
+			if enemy.health > 0 and player.health > 0:
+				_enemy_act()
+			await _pause(0.55)
+		players_turn = not players_turn
+
+	if not fighting:
+		return
+	if player.health <= 0:
+		await _finish("lose")
+	elif enemy.health <= 0:
+		await _finish("win")
+
+
+func _player_goes_first() -> bool:
+	if player.speed != enemy.speed:
+		return player.speed > enemy.speed
+	return player.luck >= enemy.luck
+
+
+func _choose_player_action() -> String:
+	_show_commands()
+	_set_commands_enabled(true)
+	status_label.text = "Your turn    1 Attack    2 Defend    3 Flee"
+	waiting_for_player = true
+	var action: String = await action_chosen
+	return action
+
+
+func _on_action(action: String) -> void:
+	if not waiting_for_player:
+		return
+	waiting_for_player = false
+	_set_commands_enabled(false)
+	action_chosen.emit(action)
+
+
+func _enemy_act() -> void:
+	var badly_hurt := int(enemy.health) * 2 < int(enemy.max_health())
+	if badly_hurt and not enemy.defending and randf() < 0.4:
+		enemy.defending = true
+		_log("%s guards." % enemy.display_name)
+		_refresh()
+		return
+	_strike(enemy, player, false)
+
+
+func _try_flee() -> bool:
+	var chance := FLEE_BASE + float(player.speed - enemy.speed) * FLEE_PER_SPEED + float(player.luck) * FLEE_PER_LUCK
+	chance = clampf(chance, 0.1, 0.9)
+	if randf() < chance:
+		_log("You escape. Speed %d and Luck %d carry you out." % [player.speed, player.luck])
+		return true
+	_log("You fail to escape.")
+	return false
+
+
+func _strike(attacker: Node, defender: Node, player_attacking: bool) -> void:
+	var hit := roll_hit(attacker, defender)
+	defender.defending = false
+	if hit.dodged:
+		if player_attacking:
+			_log("%s dodges. Luck %d." % [enemy.display_name, defender.luck])
+		else:
+			_log("You dodge. Luck %d." % defender.luck)
+		_refresh()
+		return
+
+	defender.health = maxi(0, int(defender.health) - int(hit.damage))
+	if player_attacking:
+		if hit.crit and hit.blocked:
+			_log("Critical hit for %d, and %s was guarding. Luck %d." % [hit.damage, enemy.display_name, attacker.luck])
+		elif hit.crit:
+			_log("Critical hit for %d. Luck %d." % [hit.damage, attacker.luck])
+		elif hit.blocked:
+			_log("You hit %s for %d through a guard. Strength %d." % [enemy.display_name, hit.damage, attacker.strength])
+		else:
+			_log("You hit %s for %d. Strength %d." % [enemy.display_name, hit.damage, attacker.strength])
+	else:
+		if hit.crit and hit.blocked:
+			_log("%s critically hits you for %d, and your guard holds. Luck %d." % [enemy.display_name, hit.damage, attacker.luck])
+		elif hit.crit:
+			_log("%s critically hits you for %d. Luck %d." % [enemy.display_name, hit.damage, attacker.luck])
+		elif hit.blocked:
+			_log("%s hits you for %d. Your guard holds. Strength %d." % [enemy.display_name, hit.damage, attacker.strength])
+		else:
+			_log("%s hits you for %d. Strength %d." % [enemy.display_name, hit.damage, attacker.strength])
+	_refresh()
+
+
+func _finish(result: String) -> void:
+	outcome_ready = true
+	_set_commands_enabled(false)
+	command_row.visible = false
+	continue_button.visible = true
+	match result:
+		"win":
+			_log("%s falls." % enemy.display_name)
+			status_label.text = "Victory"
+			continue_button.text = "Continue"
+			enemy.mark_defeated()
+		"lose":
+			_log("You fall.")
+			status_label.text = "Defeated"
+			continue_button.text = "Try again"
+		"flee":
+			status_label.text = "Escaped"
+			continue_button.text = "Continue"
+	_refresh()
+	await _wait_for_continue()
+	if result == "lose":
+		player.in_combat = false
+		fighting = false
+		get_tree().call_deferred("reload_current_scene")
+		return
+	_shutdown()
+
+
+func _wait_for_continue() -> void:
+	waiting_for_player = true
+	while true:
+		var action: String = await action_chosen
+		if action == "continue":
+			return
+		waiting_for_player = true
+
+
+func _shutdown() -> void:
+	fighting = false
+	outcome_ready = false
+	waiting_for_player = false
+	player.in_combat = false
+	player.defending = false
+	if enemy and not enemy.defeated:
+		enemy.defending = false
+		_step_back()
+		enemy.rearm()
+	screen.visible = false
+	lines.clear()
+
+
+func _step_back() -> void:
+	var away: Vector2 = player.global_position - enemy.global_position
+	if away.length() < 1.0:
+		away = Vector2.DOWN
+	var dest := enemy.global_position + away.normalized() * 72.0
+	dest.x = clampf(dest.x, 40.0, 920.0)
+	dest.y = clampf(dest.y, 40.0, 600.0)
+	player.global_position = dest
+
+
+func _pause(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _log(text: String) -> void:
+	lines.append(text)
+	while lines.size() > 6:
+		lines.remove_at(0)
+	log_label.text = "\n".join(lines)
+
+
+func _refresh() -> void:
+	if enemy == null:
+		return
+	player_hp_label.text = "%d / %d" % [player.health, player.max_health()]
+	enemy_hp_label.text = "%d / %d" % [enemy.health, enemy.max_health()]
+	player_bar.max_value = player.max_health()
+	player_bar.value = player.health
+	enemy_bar.max_value = enemy.max_health()
+	enemy_bar.value = enemy.health
+	_tint_bar(player_bar, float(player.health) / float(maxi(player.max_health(), 1)))
+	_tint_bar(enemy_bar, float(enemy.health) / float(maxi(enemy.max_health(), 1)))
+	player_stats_label.text = "Strength %d    Speed %d\nVitality %d    Luck %d" % [player.strength, player.speed, player.vitality, player.luck]
+	enemy_stats_label.text = "Strength %d    Speed %d\nVitality %d    Luck %d" % [enemy.strength, enemy.speed, enemy.vitality, enemy.luck]
+	player_guard_label.text = "Guarding" if player.defending else ""
+	enemy_guard_label.text = "Guarding" if enemy.defending else ""
+
+
+func _tint_bar(bar: ProgressBar, ratio: float) -> void:
+	var fill := bar.get_theme_stylebox("fill") as StyleBoxFlat
+	if fill == null:
+		return
+	if ratio > 0.5:
+		fill.bg_color = Color(0.42, 0.78, 0.46)
+	elif ratio > 0.25:
+		fill.bg_color = Color(0.86, 0.72, 0.32)
+	else:
+		fill.bg_color = Color(0.82, 0.32, 0.28)
+
+
+func _show_commands() -> void:
+	command_row.visible = true
+	continue_button.visible = false
+
+
+func _set_commands_enabled(enabled: bool) -> void:
+	for child in command_row.get_children():
+		if child is Button:
+			child.disabled = not enabled
+
+
+func _build() -> void:
+	screen = ColorRect.new()
+	screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	screen.color = Color(0, 0, 0, 0.62)
+	screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(screen)
+
+	var panel := Panel.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -470.0
+	panel.offset_top = -280.0
+	panel.offset_right = 470.0
+	panel.offset_bottom = 280.0
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.10, 0.11, 0.14, 0.98), Color(0.85, 0.72, 0.38)))
+	screen.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 28.0
+	box.offset_top = 18.0
+	box.offset_right = -28.0
+	box.offset_bottom = -18.0
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+
+	var title := Label.new()
+	title.text = "Fight"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", Color(0.96, 0.88, 0.58))
+	box.add_child(title)
+
+	status_label = Label.new()
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.add_theme_font_size_override("font_size", 16)
+	status_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
+	box.add_child(status_label)
+
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 18)
+	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(cards)
+
+	var player_card := _fighter_card("You", Color(0.95, 0.82, 0.25))
+	var enemy_card := _fighter_card("Bandit", Color(0.86, 0.28, 0.22))
+	cards.add_child(player_card.panel)
+	cards.add_child(enemy_card.panel)
+	player_hp_label = player_card.hp
+	enemy_hp_label = enemy_card.hp
+	player_bar = player_card.bar
+	enemy_bar = enemy_card.bar
+	player_stats_label = player_card.stats
+	enemy_stats_label = enemy_card.stats
+	player_guard_label = player_card.guard
+	enemy_guard_label = enemy_card.guard
+
+	var log_panel := Panel.new()
+	log_panel.custom_minimum_size = Vector2(0, 132)
+	log_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.07, 0.08, 0.1, 1), Color(0.28, 0.3, 0.34)))
+	box.add_child(log_panel)
+
+	log_label = Label.new()
+	log_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	log_label.offset_left = 14.0
+	log_label.offset_top = 10.0
+	log_label.offset_right = -14.0
+	log_label.offset_bottom = -10.0
+	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	log_label.add_theme_font_size_override("font_size", 16)
+	log_label.add_theme_color_override("font_color", Color(0.9, 0.9, 0.92))
+	log_panel.add_child(log_label)
+
+	command_row = HBoxContainer.new()
+	command_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	command_row.add_theme_constant_override("separation", 16)
+	box.add_child(command_row)
+
+	var attack := _command_button("Attack  [1]", Color(0.75, 0.36, 0.26))
+	var defend := _command_button("Defend  [2]", Color(0.28, 0.48, 0.72))
+	var flee := _command_button("Flee  [3]", Color(0.36, 0.38, 0.44))
+	attack.pressed.connect(func() -> void: _on_action("attack"))
+	defend.pressed.connect(func() -> void: _on_action("defend"))
+	flee.pressed.connect(func() -> void: _on_action("flee"))
+	command_row.add_child(attack)
+	command_row.add_child(defend)
+	command_row.add_child(flee)
+
+	continue_button = _command_button("Continue", Color(0.75, 0.62, 0.28))
+	continue_button.visible = false
+	continue_button.pressed.connect(func() -> void: _on_action("continue"))
+	box.add_child(continue_button)
+
+
+func _fighter_card(card_name: String, accent: Color) -> Dictionary:
+	var panel := Panel.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size = Vector2(380, 168)
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.14, 0.15, 0.18, 1), accent))
+
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 16.0
+	box.offset_top = 12.0
+	box.offset_right = -16.0
+	box.offset_bottom = -12.0
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+
+	var name_label := Label.new()
+	name_label.text = card_name
+	name_label.add_theme_font_size_override("font_size", 22)
+	name_label.add_theme_color_override("font_color", accent)
+	box.add_child(name_label)
+
+	var hp := Label.new()
+	hp.add_theme_font_size_override("font_size", 16)
+	hp.add_theme_color_override("font_color", Color(0.92, 0.92, 0.94))
+	box.add_child(hp)
+
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(0, 16)
+	bar.show_percentage = false
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0.08, 0.08, 0.1)
+	background.set_corner_radius_all(4)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.42, 0.78, 0.46)
+	fill.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background", background)
+	bar.add_theme_stylebox_override("fill", fill)
+	box.add_child(bar)
+
+	var stats := Label.new()
+	stats.add_theme_font_size_override("font_size", 15)
+	stats.add_theme_color_override("font_color", Color(0.8, 0.8, 0.84))
+	box.add_child(stats)
+
+	var guard := Label.new()
+	guard.add_theme_font_size_override("font_size", 14)
+	guard.add_theme_color_override("font_color", Color(0.55, 0.78, 0.95))
+	box.add_child(guard)
+
+	return {"panel": panel, "hp": hp, "bar": bar, "stats": stats, "guard": guard}
+
+
+func _command_button(text: String, color: Color) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(160, 46)
+	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96))
+	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.55, 0.58))
+	button.add_theme_stylebox_override("normal", _button_style(color))
+	button.add_theme_stylebox_override("hover", _button_style(color.lightened(0.12)))
+	button.add_theme_stylebox_override("pressed", _button_style(color.darkened(0.08)))
+	button.add_theme_stylebox_override("disabled", _button_style(Color(0.22, 0.22, 0.25)))
+	return button
+
+
+func _button_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(8)
+	return style
+
+
+func _panel_style(background: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	return style
