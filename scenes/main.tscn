@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="4_enemy"]
 [ext_resource type="PackedScene" path="res://scenes/combat.tscn" id="5_combat"]
 [ext_resource type="PackedScene" path="res://scenes/game_menu.tscn" id="6_game_menu"]
+[ext_resource type="PackedScene" path="res://scenes/goblin.tscn" id="7_goblin"]
+[ext_resource type="PackedScene" path="res://scenes/goblin_chief.tscn" id="8_chief"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_world")
@@ -15,6 +17,18 @@ position = Vector2(480, 320)
 
 [node name="Bandit" parent="." instance=ExtResource("4_enemy")]
 position = Vector2(400, 250)
+
+[node name="Goblin" parent="." instance=ExtResource("7_goblin")]
+position = Vector2(1275, 375)
+
+[node name="Goblin2" parent="." instance=ExtResource("7_goblin")]
+position = Vector2(1940, 380)
+
+[node name="Goblin3" parent="." instance=ExtResource("7_goblin")]
+position = Vector2(2360, 400)
+
+[node name="GoblinChief" parent="." instance=ExtResource("8_chief")]
+position = Vector2(2448, 348)
 
 [node name="PlayerMenu" parent="." instance=ExtResource("3_menu")]
 

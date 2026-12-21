@@ -30,11 +30,13 @@ var player_bar: ProgressBar
 var enemy_bar: ProgressBar
 var player_stats_label: Label
 var enemy_stats_label: Label
+var enemy_name_label: Label
 var player_guard_label: Label
 var enemy_guard_label: Label
 var player_magic_label: Label
 var player_magic_bar: ProgressBar
 var heavy_button: Button
+var bandage_button: Button
 
 
 func _ready() -> void:
@@ -67,6 +69,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_action("defend")
 		KEY_4:
 			_on_action("flee")
+		KEY_5:
+			_on_action("bandage")
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -99,12 +103,27 @@ func roll_hit(attacker: Node, defender: Node, power: float = 1.0, bonus: int = 0
 	var crit := randf() < clampf(float(_power(attacker, "luck")) * CRIT_PER_LUCK, 0.0, 0.5)
 	if crit:
 		damage = int(round(float(damage) * CRIT_MULTIPLIER))
-	damage = maxi(1, damage)
+	damage = _apply_defence(defender, damage)
 
 	var blocked := bool(defender.defending)
 	if blocked:
 		damage = maxi(1, int(round(float(damage) * GUARD_MULTIPLIER)))
 	return {"dodged": false, "crit": crit, "blocked": blocked, "damage": damage}
+
+
+func _apply_defence(defender: Node, damage: int) -> int:
+	var defence := 0
+	if defender.has_method("gear_bonus"):
+		defence = int(defender.gear_bonus("defence"))
+	else:
+		defence = int(defender.get("defence"))
+	var reduction := defence
+	if defender.has_method("mitigation_for"):
+		reduction = int(defender.mitigation_for(defence))
+	elif defence > 10:
+		var past := defence - 10
+		reduction = defence - int(round(float(past * past) / 100.0))
+	return maxi(1, damage - maxi(reduction, 0))
 
 
 func _run() -> void:
@@ -131,6 +150,9 @@ func _run() -> void:
 			elif action == "defend":
 				player.defending = true
 				_log("You guard. The next hit is halved.")
+				_refresh()
+			elif action == "bandage":
+				_log(str(player.use_from_bag("bandage")))
 				_refresh()
 		else:
 			_set_commands_enabled(false)
@@ -165,7 +187,7 @@ func _power(fighter: Node, stat_name: String) -> int:
 func _choose_player_action() -> String:
 	_show_commands()
 	_set_commands_enabled(true)
-	status_label.text = "Your turn    1 Attack    2 Heavy Strike    3 Defend    4 Flee"
+	status_label.text = "Your turn    1 Attack    2 Heavy    3 Defend    4 Flee    5 Bandage"
 	waiting_for_player = true
 	var action: String = await action_chosen
 	return action
@@ -176,6 +198,14 @@ func _on_action(action: String) -> void:
 		return
 	if action == "heavy" and int(player.magic) < player.HEAVY_STRIKE_COST:
 		_log("Not enough Magic. Heavy Sword Strike costs %d." % player.HEAVY_STRIKE_COST)
+		_set_commands_enabled(true)
+		return
+	if action == "bandage" and int(player.bandage_count()) <= 0:
+		_log("You have no bandages.")
+		_set_commands_enabled(true)
+		return
+	if action == "bandage" and int(player.health) >= int(player.max_health()):
+		_log("Your health is already full.")
 		_set_commands_enabled(true)
 		return
 	waiting_for_player = false
@@ -211,6 +241,14 @@ func _add_mastery_exp() -> void:
 	_refresh()
 
 
+func _add_armor_exp() -> void:
+	var gained: int = player.gain_armor_experience(1)
+	_log("Armor Mastery gains 1 exp. %s" % player.armor_text())
+	if gained > 0:
+		_log("Armor Mastery reaches level %d. Defence +%d." % [player.armor_level, player.armor_level])
+	_refresh()
+
+
 func _strike(attacker: Node, defender: Node, player_attacking: bool, heavy: bool = false) -> void:
 	var bonus := 0
 	var power := 1.0
@@ -231,6 +269,8 @@ func _strike(attacker: Node, defender: Node, player_attacking: bool, heavy: bool
 		return
 
 	defender.health = maxi(0, int(defender.health) - int(hit.damage))
+	if not player_attacking:
+		_add_armor_exp()
 	if player_attacking and heavy:
 		if hit.crit and hit.blocked:
 			_log("Heavy Sword Strike critically hits for %d, and %s was guarding." % [hit.damage, enemy.display_name])
@@ -277,10 +317,18 @@ func _finish(result: String) -> void:
 			_log("You find %d coins. You now have %d." % [int(spoils.coins), int(player.coins)])
 			if str(spoils.item) != "":
 				_log("%s goes into your bag." % Items.display_name(str(spoils.item)))
+			var drop_id := str(enemy.get("drop_id"))
+			if drop_id != "":
+				player.bag.append(drop_id)
+				_log("%s drops %s." % [enemy.display_name, Items.display_name(drop_id)])
 			status_label.text = "Victory"
 			continue_button.text = "Continue"
-			enemy.health = enemy.max_health()
-			enemy.defending = false
+			if int(enemy.respawn_hours) > 0:
+				enemy.schedule_respawn(player)
+				_log("%s will return in %d hours." % [enemy.display_name, int(enemy.respawn_hours)])
+			else:
+				enemy.health = enemy.max_health()
+				enemy.defending = false
 		"lose":
 			_log("You fall.")
 			status_label.text = "Defeated"
@@ -313,10 +361,11 @@ func _shutdown() -> void:
 	waiting_for_player = false
 	player.in_combat = false
 	player.defending = false
-	if enemy and not enemy.defeated:
-		enemy.defending = false
+	if enemy:
 		_step_back()
-		enemy.rearm()
+		if not enemy.defeated:
+			enemy.defending = false
+			enemy.rearm()
 	screen.visible = false
 	lines.clear()
 
@@ -326,7 +375,7 @@ func _step_back() -> void:
 	if away.length() < 1.0:
 		away = Vector2.DOWN
 	var dest := enemy.global_position + away.normalized() * 72.0
-	dest.x = clampf(dest.x, 40.0, 920.0)
+	dest.x = clampf(dest.x, 40.0, 2520.0)
 	dest.y = clampf(dest.y, 40.0, 600.0)
 	player.global_position = dest
 
@@ -360,11 +409,15 @@ func _refresh() -> void:
 	enemy_bar.value = enemy.health
 	_tint_bar(player_bar, float(player.health) / float(maxi(player.max_health(), 1)))
 	_tint_bar(enemy_bar, float(enemy.health) / float(maxi(enemy.max_health(), 1)))
-	player_stats_label.text = "Level %d    Sword Mastery %d\nStrength %d    Speed %d\nVitality %d    Luck %d    %d coins" % [player.level, player.mastery_level, _power(player, "strength"), _power(player, "speed"), player.vitality + player.gear_bonus("vitality"), _power(player, "luck"), player.coins]
+	player_stats_label.text = "Level %d    Sword %d    Armor %d\nStrength %d    Speed %d\nVitality %d    Luck %d    Defence %d (-%d)\n%d coins" % [player.level, player.mastery_level, player.armor_level, _power(player, "strength"), _power(player, "speed"), player.vitality + player.gear_bonus("vitality"), _power(player, "luck"), player.defence_value(), player.defence_reduction(), player.coins]
 	if player_magic_label:
 		player_magic_label.text = "Magic  %d / %d" % [player.magic, player.max_magic()]
 		player_magic_bar.max_value = player.max_magic()
 		player_magic_bar.value = player.magic
+	var enemy_title := str(enemy.display_name)
+	if int(enemy.level) > 0:
+		enemy_title += "   Lv %d" % int(enemy.level)
+	enemy_name_label.text = enemy_title
 	enemy_stats_label.text = "Strength %d    Speed %d\nVitality %d    Luck %d" % [enemy.strength, enemy.speed, enemy.vitality, enemy.luck]
 	player_guard_label.text = "Guarding" if player.defending else ""
 	enemy_guard_label.text = "Guarding" if enemy.defending else ""
@@ -392,6 +445,10 @@ func _set_commands_enabled(enabled: bool) -> void:
 		if child is Button:
 			if child == heavy_button:
 				child.disabled = (not enabled) or int(player.magic) < player.HEAVY_STRIKE_COST
+			elif child == bandage_button:
+				var count := int(player.bandage_count())
+				child.text = "Bandage %d  [5]" % count
+				child.disabled = (not enabled) or count <= 0
 			else:
 				child.disabled = not enabled
 
@@ -450,6 +507,7 @@ func _build() -> void:
 	enemy_bar = enemy_card.bar
 	player_stats_label = player_card.stats
 	enemy_stats_label = enemy_card.stats
+	enemy_name_label = enemy_card.name_label
 	player_guard_label = player_card.guard
 	enemy_guard_label = enemy_card.guard
 	player_magic_label = player_card.magic_label
@@ -485,14 +543,17 @@ func _build() -> void:
 	heavy_button = _command_button("Heavy Strike  [2]", Color(0.62, 0.36, 0.82))
 	var defend := _command_button("Defend  [3]", Color(0.28, 0.48, 0.72))
 	var flee := _command_button("Flee  [4]", Color(0.36, 0.38, 0.44))
+	bandage_button = _command_button("Bandage 0  [5]", Color(0.36, 0.62, 0.42))
 	attack.pressed.connect(func() -> void: _on_action("attack"))
 	heavy_button.pressed.connect(func() -> void: _on_action("heavy"))
 	defend.pressed.connect(func() -> void: _on_action("defend"))
 	flee.pressed.connect(func() -> void: _on_action("flee"))
+	bandage_button.pressed.connect(func() -> void: _on_action("bandage"))
 	command_row.add_child(attack)
 	command_row.add_child(heavy_button)
 	command_row.add_child(defend)
 	command_row.add_child(flee)
+	command_row.add_child(bandage_button)
 
 	continue_button = _command_button("Continue", Color(0.75, 0.62, 0.28))
 	continue_button.visible = false
@@ -503,7 +564,7 @@ func _build() -> void:
 func _fighter_card(card_name: String, accent: Color, show_magic: bool) -> Dictionary:
 	var panel := Panel.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(380, 228 if show_magic else 168)
+	panel.custom_minimum_size = Vector2(380, 252 if show_magic else 168)
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.14, 0.15, 0.18, 1), accent))
 
 	var box := VBoxContainer.new()
@@ -571,6 +632,7 @@ func _fighter_card(card_name: String, accent: Color, show_magic: bool) -> Dictio
 
 	return {
 		"panel": panel,
+		"name_label": name_label,
 		"hp": hp,
 		"bar": bar,
 		"stats": stats,
@@ -584,7 +646,7 @@ func _command_button(text: String, color: Color) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(200, 46)
+	button.custom_minimum_size = Vector2(168, 46)
 	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96))
 	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.55, 0.58))

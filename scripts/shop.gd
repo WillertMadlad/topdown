@@ -4,7 +4,7 @@ const Items = preload("res://scripts/items.gd")
 
 var player_near := false
 var choosing := false
-var selling := false
+var shop_page := "buy"
 var player: Node
 var prompt: CanvasLayer
 var hint: Label
@@ -13,6 +13,7 @@ var status_label: Label
 var list_box: VBoxContainer
 var buy_tab: Button
 var sell_tab: Button
+var hunt_tab: Button
 
 
 func _ready() -> void:
@@ -75,22 +76,26 @@ func _set_choosing(show_choices: bool) -> void:
 	player.in_combat = show_choices
 	get_tree().paused = show_choices
 	if show_choices:
-		selling = false
+		shop_page = "buy"
 		_refresh_goods()
 
 
-func _show_sell(sell_page: bool) -> void:
-	selling = sell_page
+func _show_page(page: String) -> void:
+	shop_page = page
 	_refresh_goods()
 
 
 func _refresh_goods() -> void:
 	coins_label.text = "%d coins" % int(player.coins)
-	_style_tab(buy_tab, not selling)
-	_style_tab(sell_tab, selling)
+	_style_tab(buy_tab, shop_page == "buy")
+	_style_tab(sell_tab, shop_page == "sell")
+	_style_tab(hunt_tab, shop_page == "hunt")
 	for child in list_box.get_children():
 		child.free()
-	if selling:
+	if shop_page == "hunt":
+		_show_hunt()
+		return
+	if shop_page == "sell":
 		var rows: Array = Items.stack_bag(player.bag)
 		if rows.is_empty():
 			list_box.add_child(_note("Your bag is empty."))
@@ -107,6 +112,21 @@ func _refresh_goods() -> void:
 		var item := Items.get_item(item_id)
 		var title := "%s    %d coins" % [item.name, int(item.price)]
 		list_box.add_child(_goods_row(title, str(item.blurb), "Buy", item_id))
+
+
+func _show_hunt() -> void:
+	var ears := int(player.item_count("goblin_ear"))
+	list_box.add_child(_note("Goblin Hunt"))
+	list_box.add_child(_note("Goblins drop ears. Turn in 3 ears for 80 coins."))
+	list_box.add_child(_note("Goblin ears: %d" % ears))
+	var claim := _tab("Complete")
+	claim.pressed.connect(_claim_hunt)
+	list_box.add_child(claim)
+
+
+func _claim_hunt() -> void:
+	status_label.text = str(player.claim_hunt())
+	_refresh_goods()
 
 
 func _buy(item_id: String) -> void:
@@ -185,10 +205,13 @@ func _build_prompt() -> void:
 	tabs.add_theme_constant_override("separation", 10)
 	buy_tab = _tab("Buy")
 	sell_tab = _tab("Sell")
-	buy_tab.pressed.connect(func() -> void: _show_sell(false))
-	sell_tab.pressed.connect(func() -> void: _show_sell(true))
+	hunt_tab = _tab("Hunt")
+	buy_tab.pressed.connect(func() -> void: _show_page("buy"))
+	sell_tab.pressed.connect(func() -> void: _show_page("sell"))
+	hunt_tab.pressed.connect(func() -> void: _show_page("hunt"))
 	tabs.add_child(buy_tab)
 	tabs.add_child(sell_tab)
+	tabs.add_child(hunt_tab)
 	box.add_child(tabs)
 
 	var scroll := ScrollContainer.new()

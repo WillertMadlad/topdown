@@ -1,11 +1,13 @@
 extends CharacterBody2D
 
-const MAP_SIZE := Vector2(960, 640)
+const MAP_SIZE := Vector2(2560, 640)
 const MAX_LEVEL := 100
 const BASE_EXP := 100
-const EXP_GROWTH := 1.2
+const EXP_GROWTH := 1.5
 const HEAVY_STRIKE_COST := 10
 const VICTORY_EXP := 50
+const WALK_SCREEN_MINUTES := 10.0
+const SLEEP_RESTORE := 100
 const Items = preload("res://scripts/items.gd")
 
 @export var strength := 8
@@ -18,12 +20,15 @@ var experience := 0
 var magic := 0
 var mastery_level := 1
 var mastery_experience := 0
+var armor_level := 1
+var armor_experience := 0
 var health := 0
 var defending := false
 var in_combat := false
 var two_handed := false
 var day := 1
 var minute_of_day := 8 * 60
+var walk_minutes := 0.0
 var coins := 0
 var bag: Array = []
 var equipped := {
@@ -67,6 +72,21 @@ func combat_speed() -> int:
 
 func combat_luck() -> int:
 	return luck + gear_bonus("luck")
+
+
+func defence_value() -> int:
+	return gear_bonus("defence") + armor_level
+
+
+func defence_reduction() -> int:
+	return mitigation_for(defence_value())
+
+
+func mitigation_for(defence: int) -> int:
+	if defence <= 0:
+		return 0
+	var past := maxi(defence - 10, 0)
+	return defence - int(round(float(past * past) / 100.0))
 
 
 func gear_bonus(stat_name: String) -> int:
@@ -140,6 +160,27 @@ func unequip_slot(slot: String) -> String:
 	return "Put %s in your bag." % Items.display_name(current)
 
 
+func item_count(wanted: String) -> int:
+	var count := 0
+	for item_id in bag:
+		if str(item_id) == wanted:
+			count += 1
+	return count
+
+
+func bandage_count() -> int:
+	return item_count("bandage")
+
+
+func claim_hunt() -> String:
+	if item_count("goblin_ear") < 3:
+		return "You need 3 goblin ears. You have %d." % item_count("goblin_ear")
+	for _ear in range(3):
+		_take_from_bag("goblin_ear")
+	coins += 80
+	return "Turned in 3 goblin ears for 80 coins."
+
+
 func use_from_bag(item_id: String) -> String:
 	var item := Items.get_item(item_id)
 	var heal := int(item.get("heal", 0))
@@ -185,6 +226,10 @@ func clock_text() -> String:
 	return "Day %d   %02d:%02d" % [day, hour, mins]
 
 
+func world_minutes() -> int:
+	return (day - 1) * 24 * 60 + minute_of_day
+
+
 func advance_minutes(amount: int) -> void:
 	minute_of_day += amount
 	while minute_of_day >= 24 * 60:
@@ -194,7 +239,7 @@ func advance_minutes(amount: int) -> void:
 
 func sleep_hours(hours: int) -> void:
 	advance_minutes(hours * 60)
-	health = max_health()
+	_restore_from_sleep()
 
 
 func sleep_until_morning() -> void:
@@ -204,7 +249,23 @@ func sleep_until_morning() -> void:
 	else:
 		minute_of_day = morning
 		day += 1
-	health = max_health()
+	_restore_from_sleep()
+
+
+func _restore_from_sleep() -> void:
+	health = mini(max_health(), health + SLEEP_RESTORE)
+	magic = mini(max_magic(), magic + SLEEP_RESTORE)
+
+
+func note_travel(distance: float, screen_width: float) -> void:
+	if distance <= 0.0 or screen_width <= 0.0:
+		return
+	walk_minutes += distance / screen_width * WALK_SCREEN_MINUTES
+	var whole := int(walk_minutes)
+	if whole <= 0:
+		return
+	advance_minutes(whole)
+	walk_minutes -= float(whole)
 
 
 func sky_tint() -> Color:
@@ -251,50 +312,84 @@ func mastery_text() -> String:
 	return "%d / %d" % [mastery_experience, exp_for_level(mastery_level)]
 
 
+func armor_text() -> String:
+	if armor_level >= MAX_LEVEL:
+		return "Max level"
+	return "%d / %d" % [armor_experience, exp_for_level(armor_level)]
+
+
 func gain_experience(amount: int) -> int:
-	return _gain_level_exp(amount, false)
+	return _gain_level_exp(amount, "player")
 
 
 func gain_mastery_experience(amount: int) -> int:
-	return _gain_level_exp(amount, true)
+	return _gain_level_exp(amount, "sword")
 
 
-func _gain_level_exp(amount: int, mastery: bool) -> int:
+func gain_armor_experience(amount: int) -> int:
+	return _gain_level_exp(amount, "armor")
+
+
+func _track_level(track: String) -> int:
+	if track == "sword":
+		return mastery_level
+	if track == "armor":
+		return armor_level
+	return level
+
+
+func _track_exp(track: String) -> int:
+	if track == "sword":
+		return mastery_experience
+	if track == "armor":
+		return armor_experience
+	return experience
+
+
+func _set_track_level(track: String, value: int) -> void:
+	if track == "sword":
+		mastery_level = value
+	elif track == "armor":
+		armor_level = value
+	else:
+		level = value
+
+
+func _set_track_exp(track: String, value: int) -> void:
+	if track == "sword":
+		mastery_experience = value
+	elif track == "armor":
+		armor_experience = value
+	else:
+		experience = value
+
+
+func _gain_level_exp(amount: int, track: String) -> int:
 	if amount <= 0:
 		return 0
-	var current_level := mastery_level if mastery else level
-	if current_level >= MAX_LEVEL:
+	if _track_level(track) >= MAX_LEVEL:
 		return 0
-	if mastery:
-		mastery_experience += amount
-	else:
-		experience += amount
+	_set_track_exp(track, _track_exp(track) + amount)
 	var gained := 0
 	while true:
-		current_level = mastery_level if mastery else level
+		var current_level := _track_level(track)
 		if current_level >= MAX_LEVEL:
 			break
 		var need := exp_for_level(current_level)
-		var current_exp := mastery_experience if mastery else experience
-		if current_exp < need:
+		if _track_exp(track) < need:
 			break
-		if mastery:
-			mastery_experience -= need
-			mastery_level += 1
-		else:
-			experience -= need
-			level += 1
+		_set_track_exp(track, _track_exp(track) - need)
+		_set_track_level(track, current_level + 1)
+		if track == "player":
 			strength += 2
 			speed += 2
 			vitality += 2
 			if level % 5 == 0:
 				luck += 1
 		gained += 1
-	if mastery and mastery_level >= MAX_LEVEL:
-		mastery_experience = 0
-	elif not mastery and level >= MAX_LEVEL:
-		experience = 0
-	if not mastery and gained > 0:
+	if _track_level(track) >= MAX_LEVEL:
+		_set_track_exp(track, 0)
+	if track == "player" and gained > 0:
 		magic = max_magic()
 		health = max_health()
 	return gained
@@ -326,8 +421,11 @@ func _physics_process(_delta: float) -> void:
 	if direction.length_squared() > 1.0:
 		direction = direction.normalized()
 
+	var before := global_position
 	velocity = direction * move_speed()
 	move_and_slide()
+	var screen_width := get_viewport().get_visible_rect().size.x / camera.zoom.x
+	note_travel(before.distance_to(global_position), screen_width)
 
 	if direction.length_squared() > 0.0:
 		rotation = direction.angle()

@@ -103,9 +103,9 @@ func _build_prompt() -> void:
 	var panel := Panel.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -180.0
-	panel.offset_top = -130.0
+	panel.offset_top = -150.0
 	panel.offset_right = 180.0
-	panel.offset_bottom = 130.0
+	panel.offset_bottom = 150.0
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.10, 0.11, 0.14, 0.98)
 	style.border_color = Color(0.85, 0.72, 0.38)
@@ -129,6 +129,14 @@ func _build_prompt() -> void:
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(0.96, 0.88, 0.58))
 	box.add_child(title)
+
+	var rest := Label.new()
+	rest.text = "Restores 100 health and 100 magic."
+	rest.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rest.add_theme_font_size_override("font_size", 14)
+	rest.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
+	box.add_child(rest)
 
 	var eight := _choice("Sleep 8 hours")
 	eight.pressed.connect(_sleep_hours)

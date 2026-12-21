@@ -22,11 +22,15 @@ var strike_detail: Label
 var mastery_level_label: Label
 var mastery_detail: Label
 var mastery_bar: ProgressBar
+var armor_level_label: Label
+var armor_detail: Label
+var armor_bar: ProgressBar
 var character_page: VBoxContainer
 var equipment_page: VBoxContainer
 var bag_page: VBoxContainer
 var bag_list: VBoxContainer
 var bag_status: Label
+var defence_label: Label
 var character_tab: Button
 var equipment_tab: Button
 var bag_tab: Button
@@ -97,6 +101,7 @@ func _refresh() -> void:
 	detail_labels["speed"].text = "Movement %d. Higher acts first. +2 each level." % int(player.move_speed())
 	detail_labels["vitality"].text = "Health %d / %d. +2 each level." % [player.health, player.max_health()]
 	detail_labels["luck"].text = "Critical hits, dodges, and escape. +1 every 5 levels."
+	defence_label.text = "Defence %d, reduces damage by %d. A hit still deals at least 1." % [player.defence_value(), player.defence_reduction()]
 	level_label.text = "Level %d     %d coins" % [player.level, player.coins]
 	exp_label.text = "Experience  %s" % player.experience_text()
 	_set_bar(exp_bar, player.experience, player.exp_for_level(player.level))
@@ -107,6 +112,10 @@ func _refresh() -> void:
 	mastery_detail.text = "Passive. +%d sword damage. A normal attack grants 1 exp." % player.mastery_level
 	mastery_detail.text += "  %s" % player.mastery_text()
 	_set_bar(mastery_bar, player.mastery_experience, player.exp_for_level(player.mastery_level))
+	armor_level_label.text = "Level %d" % player.armor_level
+	armor_detail.text = "Passive. +%d Defence. A hit you take grants 1 exp." % player.armor_level
+	armor_detail.text += "  %s" % player.armor_text()
+	_set_bar(armor_bar, player.armor_experience, player.exp_for_level(player.armor_level))
 	_refresh_equipment()
 	_refresh_bag()
 
@@ -121,9 +130,9 @@ func _build_menu() -> void:
 	var panel := Panel.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -340.0
-	panel.offset_top = -470.0
+	panel.offset_top = -500.0
 	panel.offset_right = 340.0
-	panel.offset_bottom = 470.0
+	panel.offset_bottom = 500.0
 	panel.clip_contents = true
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.10, 0.11, 0.14, 0.98)
@@ -182,6 +191,11 @@ func _build_menu() -> void:
 	character_page.add_child(_section_label("Attributes"))
 	for stat in STATS:
 		character_page.add_child(_stat_block(stat))
+	defence_label = Label.new()
+	defence_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	defence_label.add_theme_font_size_override("font_size", 16)
+	defence_label.add_theme_color_override("font_color", Color(0.72, 0.78, 0.86))
+	character_page.add_child(defence_label)
 	character_page.add_child(_section_label("Skills"))
 	character_page.add_child(_skill_block(
 		"Heavy Sword Strike",
@@ -192,6 +206,12 @@ func _build_menu() -> void:
 		"Sword Mastery",
 		Color(0.55, 0.78, 0.95),
 		false
+	))
+	character_page.add_child(_skill_block(
+		"Armor Mastery",
+		Color(0.62, 0.74, 0.86),
+		false,
+		"armor"
 	))
 	box.add_child(character_page)
 
@@ -472,7 +492,7 @@ func _meter(fill_color: Color) -> Dictionary:
 	return {"block": block, "label": label, "bar": bar}
 
 
-func _skill_block(skill_name: String, color: Color, active: bool) -> Control:
+func _skill_block(skill_name: String, color: Color, active: bool, slot: String = "") -> Control:
 	var block := VBoxContainer.new()
 	block.add_theme_constant_override("separation", 3)
 	var row := HBoxContainer.new()
@@ -489,15 +509,21 @@ func _skill_block(skill_name: String, color: Color, active: bool) -> Control:
 	row.add_child(kind)
 	block.add_child(row)
 	if not active:
-		mastery_level_label = Label.new()
-		mastery_level_label.add_theme_font_size_override("font_size", 16)
-		mastery_level_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.94))
-		block.add_child(mastery_level_label)
+		var level_label := Label.new()
+		level_label.add_theme_font_size_override("font_size", 16)
+		level_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.94))
+		block.add_child(level_label)
 		var meter := _meter(color)
-		mastery_bar = meter.bar
+		var skill_bar: ProgressBar = meter.bar
 		meter.bar.get_parent().remove_child(meter.bar)
-		block.add_child(meter.bar)
+		block.add_child(skill_bar)
 		meter.block.free()
+		if slot == "armor":
+			armor_level_label = level_label
+			armor_bar = skill_bar
+		else:
+			mastery_level_label = level_label
+			mastery_bar = skill_bar
 	var detail := Label.new()
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.add_theme_font_size_override("font_size", 14)
@@ -505,6 +531,8 @@ func _skill_block(skill_name: String, color: Color, active: bool) -> Control:
 	block.add_child(detail)
 	if active:
 		strike_detail = detail
+	elif slot == "armor":
+		armor_detail = detail
 	else:
 		mastery_detail = detail
 	return block

@@ -53,12 +53,15 @@ static func save_player(player: Node, slot: int) -> bool:
 		"health": player.health,
 		"mastery_level": player.mastery_level,
 		"mastery_experience": player.mastery_experience,
+		"armor_level": player.armor_level,
+		"armor_experience": player.armor_experience,
 		"two_handed": player.two_handed,
 		"day": player.day,
 		"minute_of_day": player.minute_of_day,
 		"coins": player.coins,
 		"bag": player.bag,
 		"equipped": player.equipped,
+		"enemies": _enemy_states(player),
 	}
 	var file := FileAccess.open(slot_path(slot), FileAccess.WRITE)
 	if file == null:
@@ -79,6 +82,8 @@ static func apply_slot(player: Node, slot: int) -> bool:
 	player.experience = int(data.get("experience", player.experience))
 	player.mastery_level = int(data.get("mastery_level", player.mastery_level))
 	player.mastery_experience = int(data.get("mastery_experience", player.mastery_experience))
+	player.armor_level = int(data.get("armor_level", player.armor_level))
+	player.armor_experience = int(data.get("armor_experience", player.armor_experience))
 	player.day = int(data.get("day", 1))
 	player.minute_of_day = int(data.get("minute_of_day", 8 * 60))
 	player.coins = int(data.get("coins", 0))
@@ -97,6 +102,28 @@ static func apply_slot(player: Node, slot: int) -> bool:
 	var pos = data.get("position", [player.global_position.x, player.global_position.y])
 	player.global_position = Vector2(float(pos[0]), float(pos[1]))
 	return true
+
+
+static func apply_enemies(world: Node, slot: int) -> void:
+	var states = _read_slot(slot).get("enemies", {})
+	if typeof(states) != TYPE_DICTIONARY:
+		return
+	for child in world.get_children():
+		if not states.has(str(child.name)) or not child.has_method("apply_respawn_state"):
+			continue
+		child.apply_respawn_state(states[str(child.name)])
+
+
+static func _enemy_states(player: Node) -> Dictionary:
+	var states := {}
+	var world := player.get_parent()
+	if world == null:
+		return states
+	for child in world.get_children():
+		if not child.has_method("respawn_state") or int(child.respawn_hours) <= 0:
+			continue
+		states[str(child.name)] = child.respawn_state()
+	return states
 
 
 static func _read_slot(slot: int) -> Dictionary:
