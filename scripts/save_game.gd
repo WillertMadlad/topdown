@@ -1,0 +1,111 @@
+extends RefCounted
+
+const SLOT_COUNT := 5
+static var load_on_start := false
+static var pending_slot := 1
+
+
+static func slot_path(slot: int) -> String:
+	return "user://save_slot_%d.json" % slot
+
+
+static func has_slot(slot: int) -> bool:
+	return FileAccess.file_exists(slot_path(slot))
+
+
+static func delete_slot(slot: int) -> bool:
+	if not has_slot(slot):
+		return false
+	var folder := DirAccess.open("user://")
+	if folder == null:
+		return false
+	return folder.remove("save_slot_%d.json" % slot) == OK
+
+
+static func summary(slot: int) -> String:
+	if not has_slot(slot):
+		return "Slot %d    Empty" % slot
+	var data = _read_slot(slot)
+	if data.is_empty():
+		return "Slot %d    Empty" % slot
+	var minute := int(data.get("minute_of_day", 8 * 60))
+	var hour := int(minute / 60)
+	var mins := minute % 60
+	return "Slot %d    Lv %d   Day %d  %02d:%02d" % [
+		slot,
+		int(data.get("level", 1)),
+		int(data.get("day", 1)),
+		hour,
+		mins,
+	]
+
+
+static func save_player(player: Node, slot: int) -> bool:
+	var data := {
+		"position": [player.global_position.x, player.global_position.y],
+		"strength": player.strength,
+		"speed": player.speed,
+		"vitality": player.vitality,
+		"luck": player.luck,
+		"level": player.level,
+		"experience": player.experience,
+		"magic": player.magic,
+		"health": player.health,
+		"mastery_level": player.mastery_level,
+		"mastery_experience": player.mastery_experience,
+		"two_handed": player.two_handed,
+		"day": player.day,
+		"minute_of_day": player.minute_of_day,
+		"coins": player.coins,
+		"bag": player.bag,
+		"equipped": player.equipped,
+	}
+	var file := FileAccess.open(slot_path(slot), FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(data))
+	return true
+
+
+static func apply_slot(player: Node, slot: int) -> bool:
+	var data := _read_slot(slot)
+	if data.is_empty():
+		return false
+	player.strength = int(data.get("strength", player.strength))
+	player.speed = int(data.get("speed", player.speed))
+	player.vitality = int(data.get("vitality", player.vitality))
+	player.luck = int(data.get("luck", player.luck))
+	player.level = int(data.get("level", player.level))
+	player.experience = int(data.get("experience", player.experience))
+	player.mastery_level = int(data.get("mastery_level", player.mastery_level))
+	player.mastery_experience = int(data.get("mastery_experience", player.mastery_experience))
+	player.day = int(data.get("day", 1))
+	player.minute_of_day = int(data.get("minute_of_day", 8 * 60))
+	player.coins = int(data.get("coins", 0))
+	player.bag.clear()
+	for item_id in data.get("bag", []):
+		player.bag.append(str(item_id))
+	if data.has("equipped"):
+		var gear = data.get("equipped", {})
+		for gear_slot in player.equipped.keys():
+			player.equipped[gear_slot] = str(gear.get(gear_slot, ""))
+		player.sync_weapon_grip()
+	else:
+		player.set_two_handed(bool(data.get("two_handed", false)))
+	player.health = mini(int(data.get("health", player.max_health())), player.max_health())
+	player.magic = int(data.get("magic", player.max_magic()))
+	var pos = data.get("position", [player.global_position.x, player.global_position.y])
+	player.global_position = Vector2(float(pos[0]), float(pos[1]))
+	return true
+
+
+static func _read_slot(slot: int) -> Dictionary:
+	if not has_slot(slot):
+		return {}
+	var file := FileAccess.open(slot_path(slot), FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	return parsed

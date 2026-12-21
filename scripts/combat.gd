@@ -8,6 +8,7 @@ const FLEE_PER_LUCK := 0.02
 const DAMAGE_SPREAD := 3
 const CRIT_MULTIPLIER := 1.5
 const GUARD_MULTIPLIER := 0.5
+const Items = preload("res://scripts/items.gd")
 
 signal action_chosen(action: String)
 
@@ -78,6 +79,7 @@ func begin(bandit: Area2D) -> void:
 	player.defending = false
 	enemy.defending = false
 	player.in_combat = true
+	player.advance_minutes(10)
 	fighting = true
 	outcome_ready = false
 	waiting_for_player = false
@@ -89,12 +91,12 @@ func begin(bandit: Area2D) -> void:
 
 
 func roll_hit(attacker: Node, defender: Node, power: float = 1.0, bonus: int = 0) -> Dictionary:
-	var dodge_chance := clampf(float(defender.luck) * DODGE_PER_LUCK, 0.0, 0.35)
+	var dodge_chance := clampf(float(_power(defender, "luck")) * DODGE_PER_LUCK, 0.0, 0.35)
 	if randf() < dodge_chance:
 		return {"dodged": true, "crit": false, "blocked": false, "damage": 0}
 
-	var damage := int(round(float(int(attacker.strength) + randi_range(0, DAMAGE_SPREAD) + bonus) * power))
-	var crit := randf() < clampf(float(attacker.luck) * CRIT_PER_LUCK, 0.0, 0.5)
+	var damage := int(round(float(_power(attacker, "strength") + randi_range(0, DAMAGE_SPREAD) + bonus) * power))
+	var crit := randf() < clampf(float(_power(attacker, "luck")) * CRIT_PER_LUCK, 0.0, 0.5)
 	if crit:
 		damage = int(round(float(damage) * CRIT_MULTIPLIER))
 	damage = maxi(1, damage)
@@ -108,9 +110,9 @@ func roll_hit(attacker: Node, defender: Node, power: float = 1.0, bonus: int = 0
 func _run() -> void:
 	var players_turn := _player_goes_first()
 	if players_turn:
-		_log("Your Speed %d acts before %s's Speed %d." % [player.speed, enemy.display_name, enemy.speed])
+		_log("Your Speed %d acts before %s's Speed %d." % [_power(player, "speed"), enemy.display_name, enemy.speed])
 	else:
-		_log("%s's Speed %d acts before your Speed %d." % [enemy.display_name, enemy.speed, player.speed])
+		_log("%s's Speed %d acts before your Speed %d." % [enemy.display_name, enemy.speed, _power(player, "speed")])
 
 	while fighting and player.health > 0 and enemy.health > 0:
 		if players_turn:
@@ -148,9 +150,16 @@ func _run() -> void:
 
 
 func _player_goes_first() -> bool:
-	if player.speed != enemy.speed:
-		return player.speed > enemy.speed
-	return player.luck >= enemy.luck
+	if _power(player, "speed") != enemy.speed:
+		return _power(player, "speed") > enemy.speed
+	return _power(player, "luck") >= enemy.luck
+
+
+func _power(fighter: Node, stat_name: String) -> int:
+	var method := "combat_" + stat_name
+	if fighter.has_method(method):
+		return int(fighter.call(method))
+	return int(fighter.get(stat_name))
 
 
 func _choose_player_action() -> String:
@@ -185,10 +194,10 @@ func _enemy_act() -> void:
 
 
 func _try_flee() -> bool:
-	var chance := FLEE_BASE + float(player.speed - enemy.speed) * FLEE_PER_SPEED + float(player.luck) * FLEE_PER_LUCK
+	var chance := FLEE_BASE + float(_power(player, "speed") - enemy.speed) * FLEE_PER_SPEED + float(_power(player, "luck")) * FLEE_PER_LUCK
 	chance = clampf(chance, 0.1, 0.9)
 	if randf() < chance:
-		_log("You escape. Speed %d and Luck %d carry you out." % [player.speed, player.luck])
+		_log("You escape. Speed %d and Luck %d carry you out." % [_power(player, "speed"), _power(player, "luck")])
 		return true
 	_log("You fail to escape.")
 	return false
@@ -213,11 +222,11 @@ func _strike(attacker: Node, defender: Node, player_attacking: bool, heavy: bool
 	defender.defending = false
 	if hit.dodged:
 		if player_attacking and heavy:
-			_log("%s dodges Heavy Sword Strike. Luck %d." % [enemy.display_name, defender.luck])
+			_log("%s dodges Heavy Sword Strike. Luck %d." % [enemy.display_name, _power(defender, "luck")])
 		elif player_attacking:
-			_log("%s dodges. Luck %d." % [enemy.display_name, defender.luck])
+			_log("%s dodges. Luck %d." % [enemy.display_name, _power(defender, "luck")])
 		else:
-			_log("You dodge. Luck %d." % defender.luck)
+			_log("You dodge. Luck %d." % _power(defender, "luck"))
 		_refresh()
 		return
 
@@ -237,18 +246,18 @@ func _strike(attacker: Node, defender: Node, player_attacking: bool, heavy: bool
 		elif hit.crit:
 			_log("Critical hit for %d. Luck %d." % [hit.damage, attacker.luck])
 		elif hit.blocked:
-			_log("You hit %s for %d through a guard. Strength %d." % [enemy.display_name, hit.damage, attacker.strength])
+			_log("You hit %s for %d through a guard. Strength %d." % [enemy.display_name, hit.damage, _power(attacker, "strength")])
 		else:
-			_log("You hit %s for %d. Strength %d." % [enemy.display_name, hit.damage, attacker.strength])
+			_log("You hit %s for %d. Strength %d." % [enemy.display_name, hit.damage, _power(attacker, "strength")])
 	else:
 		if hit.crit and hit.blocked:
 			_log("%s critically hits you for %d, and your guard holds. Luck %d." % [enemy.display_name, hit.damage, attacker.luck])
 		elif hit.crit:
 			_log("%s critically hits you for %d. Luck %d." % [enemy.display_name, hit.damage, attacker.luck])
 		elif hit.blocked:
-			_log("%s hits you for %d. Your guard holds. Strength %d." % [enemy.display_name, hit.damage, attacker.strength])
+			_log("%s hits you for %d. Your guard holds. Strength %d." % [enemy.display_name, hit.damage, _power(attacker, "strength")])
 		else:
-			_log("%s hits you for %d. Strength %d." % [enemy.display_name, hit.damage, attacker.strength])
+			_log("%s hits you for %d. Strength %d." % [enemy.display_name, hit.damage, _power(attacker, "strength")])
 	_refresh()
 
 
@@ -264,6 +273,10 @@ func _finish(result: String) -> void:
 			_log("You gain %d experience. %s" % [player.VICTORY_EXP, player.experience_text()])
 			if levels_gained > 0:
 				_log(player.level_up_text(levels_gained))
+			var spoils: Dictionary = player.collect_spoils()
+			_log("You find %d coins. You now have %d." % [int(spoils.coins), int(player.coins)])
+			if str(spoils.item) != "":
+				_log("%s goes into your bag." % Items.display_name(str(spoils.item)))
 			status_label.text = "Victory"
 			continue_button.text = "Continue"
 			enemy.health = enemy.max_health()
@@ -347,7 +360,7 @@ func _refresh() -> void:
 	enemy_bar.value = enemy.health
 	_tint_bar(player_bar, float(player.health) / float(maxi(player.max_health(), 1)))
 	_tint_bar(enemy_bar, float(enemy.health) / float(maxi(enemy.max_health(), 1)))
-	player_stats_label.text = "Level %d    Sword Mastery %d\nStrength %d    Speed %d\nVitality %d    Luck %d" % [player.level, player.mastery_level, player.strength, player.speed, player.vitality, player.luck]
+	player_stats_label.text = "Level %d    Sword Mastery %d\nStrength %d    Speed %d\nVitality %d    Luck %d    %d coins" % [player.level, player.mastery_level, _power(player, "strength"), _power(player, "speed"), player.vitality + player.gear_bonus("vitality"), _power(player, "luck"), player.coins]
 	if player_magic_label:
 		player_magic_label.text = "Magic  %d / %d" % [player.magic, player.max_magic()]
 		player_magic_bar.max_value = player.max_magic()

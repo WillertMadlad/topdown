@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/world.gd" id="1_world"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/player_menu.tscn" id="3_menu"]
 [ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="4_enemy"]
 [ext_resource type="PackedScene" path="res://scenes/combat.tscn" id="5_combat"]
+[ext_resource type="PackedScene" path="res://scenes/game_menu.tscn" id="6_game_menu"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_world")
@@ -18,3 +19,5 @@ position = Vector2(400, 250)
 [node name="PlayerMenu" parent="." instance=ExtResource("3_menu")]
 
 [node name="Combat" parent="." instance=ExtResource("5_combat")]
+
+[node name="GameMenu" parent="." instance=ExtResource("6_game_menu")]

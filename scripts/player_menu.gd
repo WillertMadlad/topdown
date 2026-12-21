@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const Items = preload("res://scripts/items.gd")
+
 const STATS: Array[Dictionary] = [
 	{"key": "strength", "name": "Strength", "color": Color(0.91, 0.46, 0.32)},
 	{"key": "speed", "name": "Speed", "color": Color(0.42, 0.76, 0.95)},
@@ -22,8 +24,15 @@ var mastery_detail: Label
 var mastery_bar: ProgressBar
 var character_page: VBoxContainer
 var equipment_page: VBoxContainer
+var bag_page: VBoxContainer
+var bag_list: VBoxContainer
+var bag_status: Label
 var character_tab: Button
 var equipment_tab: Button
+var bag_tab: Button
+var slot_labels := {}
+var slot_panels := {}
+var unequip_buttons := {}
 var is_open := false
 
 
@@ -42,7 +51,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key.pressed or key.echo:
 		return
 
-	if _combat_active():
+	if _combat_active() or _game_menu_open() or _bed_open():
 		return
 
 	if key.keycode == KEY_TAB:
@@ -58,6 +67,19 @@ func _combat_active() -> bool:
 	return combat != null and combat.fighting
 
 
+func _game_menu_open() -> bool:
+	var game_menu := get_parent().get_node_or_null("GameMenu")
+	return game_menu != null and game_menu.open
+
+
+func _bed_open() -> bool:
+	var bed := get_parent().get_node_or_null("Bed")
+	if bed != null and bed.choosing:
+		return true
+	var shop := get_parent().get_node_or_null("Shop")
+	return shop != null and shop.choosing
+
+
 func _set_open(show_menu: bool) -> void:
 	is_open = show_menu
 	dim.visible = show_menu
@@ -67,15 +89,15 @@ func _set_open(show_menu: bool) -> void:
 
 
 func _refresh() -> void:
-	value_labels["strength"].text = str(player.strength)
-	value_labels["speed"].text = str(player.speed)
-	value_labels["vitality"].text = str(player.vitality)
-	value_labels["luck"].text = str(player.luck)
+	value_labels["strength"].text = _stat_text(player.strength, player.gear_bonus("strength"))
+	value_labels["speed"].text = _stat_text(player.speed, player.gear_bonus("speed"))
+	value_labels["vitality"].text = _stat_text(player.vitality, player.gear_bonus("vitality"))
+	value_labels["luck"].text = _stat_text(player.luck, player.gear_bonus("luck"))
 	detail_labels["strength"].text = "Adds to attack damage. +2 each level."
 	detail_labels["speed"].text = "Movement %d. Higher acts first. +2 each level." % int(player.move_speed())
 	detail_labels["vitality"].text = "Health %d / %d. +2 each level." % [player.health, player.max_health()]
 	detail_labels["luck"].text = "Critical hits, dodges, and escape. +1 every 5 levels."
-	level_label.text = "Level %d" % player.level
+	level_label.text = "Level %d     %d coins" % [player.level, player.coins]
 	exp_label.text = "Experience  %s" % player.experience_text()
 	_set_bar(exp_bar, player.experience, player.exp_for_level(player.level))
 	magic_label.text = "Magic  %d / %d" % [player.magic, player.max_magic()]
@@ -85,6 +107,8 @@ func _refresh() -> void:
 	mastery_detail.text = "Passive. +%d sword damage. A normal attack grants 1 exp." % player.mastery_level
 	mastery_detail.text += "  %s" % player.mastery_text()
 	_set_bar(mastery_bar, player.mastery_experience, player.exp_for_level(player.mastery_level))
+	_refresh_equipment()
+	_refresh_bag()
 
 
 func _build_menu() -> void:
@@ -141,10 +165,16 @@ func _build_menu() -> void:
 	tabs.add_theme_constant_override("separation", 12)
 	character_tab = _tab_button("Character")
 	equipment_tab = _tab_button("Equipment")
-	character_tab.pressed.connect(func() -> void: _show_page(false))
-	equipment_tab.pressed.connect(func() -> void: _show_page(true))
+	bag_tab = _tab_button("Bag")
+	character_tab.custom_minimum_size = Vector2(150, 40)
+	equipment_tab.custom_minimum_size = Vector2(150, 40)
+	bag_tab.custom_minimum_size = Vector2(150, 40)
+	character_tab.pressed.connect(func() -> void: _show_page("character"))
+	equipment_tab.pressed.connect(func() -> void: _show_page("equipment"))
+	bag_tab.pressed.connect(func() -> void: _show_page("bag"))
 	tabs.add_child(character_tab)
 	tabs.add_child(equipment_tab)
+	tabs.add_child(bag_tab)
 	box.add_child(tabs)
 
 	character_page = VBoxContainer.new()
@@ -166,12 +196,35 @@ func _build_menu() -> void:
 	box.add_child(character_page)
 
 	equipment_page = VBoxContainer.new()
-	equipment_page.add_theme_constant_override("separation", 12)
+	equipment_page.add_theme_constant_override("separation", 8)
+	equipment_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	equipment_page.add_child(_section_label("Equipment"))
-	for slot_name in ["Weapon", "Armor", "Accessory"]:
-		equipment_page.add_child(_equipment_slot(slot_name))
+	for gear_slot in [["weapon", "Weapon"], ["shield", "Shield"], ["helm", "Helm"], ["body", "Body"], ["legs", "Legs"], ["gloves", "Gloves"], ["boots", "Boots"]]:
+		equipment_page.add_child(_equipment_slot(str(gear_slot[0]), str(gear_slot[1])).slot)
 	box.add_child(equipment_page)
-	_show_page(false)
+
+	bag_page = VBoxContainer.new()
+	bag_page.add_theme_constant_override("separation", 8)
+	bag_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bag_page.visible = false
+	bag_page.add_child(_section_label("Bag"))
+	var bag_scroll := ScrollContainer.new()
+	bag_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bag_scroll.custom_minimum_size = Vector2(0, 460)
+	bag_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bag_page.add_child(bag_scroll)
+	bag_list = VBoxContainer.new()
+	bag_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bag_list.add_theme_constant_override("separation", 8)
+	bag_scroll.add_child(bag_list)
+	bag_status = Label.new()
+	bag_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bag_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bag_status.add_theme_font_size_override("font_size", 15)
+	bag_status.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
+	bag_page.add_child(bag_status)
+	box.add_child(bag_page)
+	_show_page("character")
 
 	var footer := Label.new()
 	footer.text = "Tab or Esc to close"
@@ -181,11 +234,19 @@ func _build_menu() -> void:
 	box.add_child(footer)
 
 
-func _show_page(equipment: bool) -> void:
-	character_page.visible = not equipment
-	equipment_page.visible = equipment
-	_style_tab(character_tab, not equipment)
-	_style_tab(equipment_tab, equipment)
+func _show_page(page: String) -> void:
+	character_page.visible = page == "character"
+	equipment_page.visible = page == "equipment"
+	bag_page.visible = page == "bag"
+	_style_tab(character_tab, page == "character")
+	_style_tab(equipment_tab, page == "equipment")
+	_style_tab(bag_tab, page == "bag")
+
+
+func _stat_text(base: int, bonus: int) -> String:
+	if bonus == 0:
+		return str(base)
+	return "%d + %d" % [base, bonus]
 
 
 func _tab_button(text: String) -> Button:
@@ -213,9 +274,117 @@ func _style_tab(button: Button, selected: bool) -> void:
 	button.add_theme_stylebox_override("pressed", style)
 
 
-func _equipment_slot(slot_name: String) -> Control:
+func _refresh_equipment() -> void:
+	if slot_labels.is_empty():
+		return
+	for slot_name in slot_labels.keys():
+		var item_id := str(player.equipped.get(slot_name, ""))
+		var shield_free: bool = bool(player.shield_allowed())
+		var blocked: bool = slot_name == "shield" and item_id == "" and not shield_free
+		var value: Label = slot_labels[slot_name]
+		var button: Button = unequip_buttons[slot_name]
+		if blocked:
+			value.text = "Blocked"
+			value.add_theme_color_override("font_color", Color(0.75, 0.42, 0.38))
+			button.visible = false
+			_style_slot(slot_panels[slot_name], true)
+		elif item_id == "":
+			value.text = "Empty"
+			value.add_theme_color_override("font_color", Color(0.68, 0.68, 0.72))
+			button.visible = false
+			_style_slot(slot_panels[slot_name], false)
+		else:
+			value.text = Items.display_name(item_id)
+			value.add_theme_color_override("font_color", Color(0.93, 0.9, 0.8))
+			button.visible = true
+			_style_slot(slot_panels[slot_name], false)
+
+
+func _refresh_bag() -> void:
+	if bag_list == null:
+		return
+	for child in bag_list.get_children():
+		child.free()
+	var rows: Array = Items.stack_bag(player.bag)
+	if rows.is_empty():
+		var empty := Label.new()
+		empty.text = "Your bag is empty."
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_theme_font_size_override("font_size", 16)
+		empty.add_theme_color_override("font_color", Color(0.72, 0.72, 0.76))
+		bag_list.add_child(empty)
+		return
+	for row in rows:
+		bag_list.add_child(_bag_row(str(row.id), int(row.count)))
+
+
+func _bag_row(item_id: String, count: int) -> Panel:
+	var item := Items.get_item(item_id)
 	var slot := Panel.new()
-	slot.custom_minimum_size = Vector2(0, 72)
+	slot.custom_minimum_size = Vector2(0, 62)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.14, 0.15, 0.18)
+	style.border_color = Color(0.45, 0.4, 0.28)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	slot.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 14.0
+	row.offset_top = 6.0
+	row.offset_right = -14.0
+	row.offset_bottom = -6.0
+	slot.add_child(row)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name := Label.new()
+	name.text = "%s  x%d" % [item.get("name", item_id), count]
+	name.add_theme_font_size_override("font_size", 18)
+	name.add_theme_color_override("font_color", Color(0.93, 0.86, 0.62))
+	words.add_child(name)
+	var detail := Label.new()
+	detail.text = str(item.get("blurb", ""))
+	detail.add_theme_font_size_override("font_size", 14)
+	detail.add_theme_color_override("font_color", Color(0.72, 0.72, 0.76))
+	words.add_child(detail)
+	row.add_child(words)
+	var action := "Equip"
+	if int(item.get("heal", 0)) > 0:
+		action = "Use"
+	elif str(item.get("slot", "")) == "":
+		action = ""
+	if action != "":
+		var button := _tab_button(action)
+		button.custom_minimum_size = Vector2(96, 36)
+		var chosen := item_id
+		var chosen_action := action
+		button.pressed.connect(func() -> void:
+			if chosen_action == "Use":
+				bag_status.text = player.use_from_bag(chosen)
+			else:
+				bag_status.text = player.equip_from_bag(chosen)
+			_refresh()
+		)
+		row.add_child(button)
+	return slot
+
+
+func _style_slot(slot: Panel, blocked: bool) -> void:
+	var style := StyleBoxFlat.new()
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	if blocked:
+		style.bg_color = Color(0.16, 0.12, 0.12)
+		style.border_color = Color(0.55, 0.32, 0.28)
+	else:
+		style.bg_color = Color(0.14, 0.15, 0.18)
+		style.border_color = Color(0.45, 0.4, 0.28)
+	slot.add_theme_stylebox_override("panel", style)
+
+
+func _equipment_slot(slot_key: String, slot_name: String) -> Dictionary:
+	var slot := Panel.new()
+	slot.custom_minimum_size = Vector2(0, 58)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.14, 0.15, 0.18)
 	style.border_color = Color(0.45, 0.4, 0.28)
@@ -226,9 +395,9 @@ func _equipment_slot(slot_name: String) -> Control:
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
 	row.offset_left = 16.0
-	row.offset_top = 12.0
+	row.offset_top = 8.0
 	row.offset_right = -16.0
-	row.offset_bottom = -12.0
+	row.offset_bottom = -8.0
 	slot.add_child(row)
 
 	var name := Label.new()
@@ -245,7 +414,21 @@ func _equipment_slot(slot_name: String) -> Control:
 	empty.add_theme_font_size_override("font_size", 16)
 	empty.add_theme_color_override("font_color", Color(0.68, 0.68, 0.72))
 	row.add_child(empty)
-	return slot
+
+	var unequip := _tab_button("Unequip")
+	unequip.custom_minimum_size = Vector2(110, 36)
+	unequip.visible = false
+	var chosen := slot_key
+	unequip.pressed.connect(func() -> void:
+		bag_status.text = player.unequip_slot(chosen)
+		_show_page("equipment")
+		_refresh()
+	)
+	row.add_child(unequip)
+	slot_labels[slot_key] = empty
+	slot_panels[slot_key] = slot
+	unequip_buttons[slot_key] = unequip
+	return {"slot": slot, "value": empty}
 
 
 func _centered_label(text: String, font_size: int, color: Color) -> Label:
