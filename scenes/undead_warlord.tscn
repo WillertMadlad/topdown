@@ -1,0 +1,32 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy.gd" id="1_enemy"]
+[ext_resource type="Script" path="res://scripts/skeleton_look.gd" id="2_look"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 18.0
+
+[node name="UndeadWarlord" type="Area2D"]
+z_index = 9
+scale = Vector2(1.25, 1.25)
+collision_layer = 0
+collision_mask = 1
+script = ExtResource("1_enemy")
+display_name = "Undead Warlord"
+level = 55
+strength = 110
+speed = 32.5
+vitality = 60
+luck = 6
+defence = 60
+hunts = true
+aggro_range = 90.0
+respawn_hours = 24
+drop_id = "bone"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="Look" type="Node2D" parent="."]
+script = ExtResource("2_look")
+tier = 6

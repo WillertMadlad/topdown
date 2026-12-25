@@ -13,7 +13,6 @@ var status_label: Label
 var list_box: VBoxContainer
 var buy_tab: Button
 var sell_tab: Button
-var hunt_tab: Button
 
 
 func _ready() -> void:
@@ -66,7 +65,16 @@ func _blocked() -> bool:
 	if stats != null and stats.is_open:
 		return true
 	var bed := get_parent().get_node_or_null("Bed")
-	return bed != null and bed.choosing
+	if bed != null and bed.choosing:
+		return true
+	var inn := get_parent().get_node_or_null("Inn")
+	if inn != null and inn.choosing:
+		return true
+	var guild := get_parent().get_node_or_null("Guild")
+	if guild != null and guild.choosing:
+		return true
+	var vendor := get_parent().get_node_or_null("DungeonVendor")
+	return vendor != null and vendor.choosing
 
 
 func _set_choosing(show_choices: bool) -> void:
@@ -89,12 +97,8 @@ func _refresh_goods() -> void:
 	coins_label.text = "%d coins" % int(player.coins)
 	_style_tab(buy_tab, shop_page == "buy")
 	_style_tab(sell_tab, shop_page == "sell")
-	_style_tab(hunt_tab, shop_page == "hunt")
 	for child in list_box.get_children():
 		child.free()
-	if shop_page == "hunt":
-		_show_hunt()
-		return
 	if shop_page == "sell":
 		var rows: Array = Items.stack_bag(player.bag)
 		if rows.is_empty():
@@ -114,21 +118,6 @@ func _refresh_goods() -> void:
 		list_box.add_child(_goods_row(title, str(item.blurb), "Buy", item_id))
 
 
-func _show_hunt() -> void:
-	var ears := int(player.item_count("goblin_ear"))
-	list_box.add_child(_note("Goblin Hunt"))
-	list_box.add_child(_note("Goblins drop ears. Turn in 3 ears for 80 coins."))
-	list_box.add_child(_note("Goblin ears: %d" % ears))
-	var claim := _tab("Complete")
-	claim.pressed.connect(_claim_hunt)
-	list_box.add_child(claim)
-
-
-func _claim_hunt() -> void:
-	status_label.text = str(player.claim_hunt())
-	_refresh_goods()
-
-
 func _buy(item_id: String) -> void:
 	var result: String = player.try_buy(item_id)
 	status_label.text = result
@@ -144,7 +133,7 @@ func _sell(item_id: String) -> void:
 func _build_prompt() -> void:
 	hint = Label.new()
 	hint.text = "E  Shop"
-	hint.position = Vector2(70, 392)
+	hint.position = Vector2(108, 492)
 	hint.visible = false
 	hint.z_index = 20
 	hint.add_theme_font_size_override("font_size", 18)
@@ -205,13 +194,10 @@ func _build_prompt() -> void:
 	tabs.add_theme_constant_override("separation", 10)
 	buy_tab = _tab("Buy")
 	sell_tab = _tab("Sell")
-	hunt_tab = _tab("Hunt")
 	buy_tab.pressed.connect(func() -> void: _show_page("buy"))
 	sell_tab.pressed.connect(func() -> void: _show_page("sell"))
-	hunt_tab.pressed.connect(func() -> void: _show_page("hunt"))
 	tabs.add_child(buy_tab)
 	tabs.add_child(sell_tab)
-	tabs.add_child(hunt_tab)
 	box.add_child(tabs)
 
 	var scroll := ScrollContainer.new()

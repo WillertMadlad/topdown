@@ -3,7 +3,7 @@ extends Area2D
 @export var display_name := "Bandit"
 @export var level := 0
 @export var strength := 6
-@export var speed := 7
+@export var speed := 7.0
 @export var vitality := 8
 @export var luck := 3
 @export var defence := 0
@@ -52,7 +52,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var step := offset.normalized() * (100.0 + float(speed) * 14.0) * 0.75 * delta
 	_step_toward(step)
-	scale.x = -1.0 if step.x < 0.0 else 1.0
+	var face := -1.0 if step.x < 0.0 else 1.0
+	scale.x = absf(scale.x) * face
 
 
 func max_health() -> int:

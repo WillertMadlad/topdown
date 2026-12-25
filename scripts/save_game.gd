@@ -59,6 +59,12 @@ static func save_player(player: Node, slot: int) -> bool:
 		"day": player.day,
 		"minute_of_day": player.minute_of_day,
 		"coins": player.coins,
+		"inn_rooms": player.inn_room_until,
+		"guild_rank": player.guild_rank,
+		"rank_quests": player.rank_quests,
+		"hunt_turnins": player.hunt_turnins,
+		"chest_opened": player.chest_opened,
+		"heal_effects": player.heal_effects,
 		"bag": player.bag,
 		"equipped": player.equipped,
 		"enemies": _enemy_states(player),
@@ -87,6 +93,20 @@ static func apply_slot(player: Node, slot: int) -> bool:
 	player.day = int(data.get("day", 1))
 	player.minute_of_day = int(data.get("minute_of_day", 8 * 60))
 	player.coins = int(data.get("coins", 0))
+	player.guild_rank = int(data.get("guild_rank", 0))
+	player.rank_quests = int(data.get("rank_quests", 0))
+	player.hunt_turnins = int(data.get("hunt_turnins", 0))
+	player.chest_opened = bool(data.get("chest_opened", false))
+	player.heal_effects = {}
+	var saved_heals = data.get("heal_effects", {})
+	if typeof(saved_heals) == TYPE_DICTIONARY:
+		player.heal_effects = saved_heals
+	player.tick_heals()
+	player.inn_room_until = [0, 0, 0]
+	var saved_rooms = data.get("inn_rooms", [])
+	if typeof(saved_rooms) == TYPE_ARRAY:
+		for room_index in range(mini(3, saved_rooms.size())):
+			player.inn_room_until[room_index] = int(saved_rooms[room_index])
 	player.bag.clear()
 	for item_id in data.get("bag", []):
 		player.bag.append(str(item_id))
@@ -99,6 +119,8 @@ static func apply_slot(player: Node, slot: int) -> bool:
 		player.set_two_handed(bool(data.get("two_handed", false)))
 	player.health = mini(int(data.get("health", player.max_health())), player.max_health())
 	player.magic = int(data.get("magic", player.max_magic()))
+	if player.has_method("refresh_look"):
+		player.refresh_look()
 	var pos = data.get("position", [player.global_position.x, player.global_position.y])
 	player.global_position = Vector2(float(pos[0]), float(pos[1]))
 	return true

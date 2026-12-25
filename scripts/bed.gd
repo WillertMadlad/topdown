@@ -35,6 +35,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_body_entered(body: Node) -> void:
 	if body == player:
 		player_near = true
+		hint.position = global_position + Vector2(-28, -46)
 		hint.visible = not choosing
 
 
@@ -57,7 +58,16 @@ func _blocked() -> bool:
 	if stats != null and stats.is_open:
 		return true
 	var shop := get_parent().get_node_or_null("Shop")
-	return shop != null and shop.choosing
+	if shop != null and shop.choosing:
+		return true
+	var inn := get_parent().get_node_or_null("Inn")
+	if inn != null and inn.choosing:
+		return true
+	var vendor := get_parent().get_node_or_null("DungeonVendor")
+	if vendor != null and vendor.choosing:
+		return true
+	var guild := get_parent().get_node_or_null("Guild")
+	return guild != null and guild.choosing
 
 
 func _sleep_hours() -> void:

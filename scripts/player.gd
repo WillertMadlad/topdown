@@ -1,6 +1,6 @@
 extends CharacterBody2D
 
-const MAP_SIZE := Vector2(2560, 640)
+const MAP_SIZE := Vector2(2816, 5100)
 const MAX_LEVEL := 100
 const BASE_EXP := 100
 const EXP_GROWTH := 1.5
@@ -29,7 +29,13 @@ var two_handed := false
 var day := 1
 var minute_of_day := 8 * 60
 var walk_minutes := 0.0
+var heal_effects := {}
 var coins := 0
+var inn_room_until: Array = [0, 0, 0]
+var hunt_turnins := 0
+var chest_opened := false
+var guild_rank := 0
+var rank_quests := 0
 var bag: Array = []
 var equipped := {
 	"weapon": "",
@@ -48,10 +54,10 @@ func _ready() -> void:
 	motion_mode = MOTION_MODE_FLOATING
 	health = max_health()
 	magic = max_magic()
-	camera.limit_left = 0
-	camera.limit_top = 0
+	camera.limit_left = -1216
+	camera.limit_top = -256
 	camera.limit_right = int(MAP_SIZE.x)
-	camera.limit_bottom = int(MAP_SIZE.y)
+	_update_camera_floor()
 
 
 func set_two_handed(enabled: bool) -> void:
@@ -116,6 +122,39 @@ func try_buy(item_id: String) -> String:
 	return "Bought %s." % item.get("name", item_id)
 
 
+func meal_minutes_left() -> int:
+	tick_heals()
+	if not heal_active("meal"):
+		return 0
+	return maxi(0, int(heal_effects["meal"].get("ends", 0)) - world_minutes())
+
+
+func try_buy_inn_meal() -> String:
+	var item := Items.get_item("stew")
+	if item.is_empty():
+		return "That meal is not for sale."
+	var price := int(item.get("price", 0))
+	var left := meal_minutes_left()
+	if left > 11 * 60:
+		return "You can buy another meal when the timer is 11 hours or less."
+	if health >= max_health():
+		return "Your health is already full."
+	if coins < price:
+		return "You need %d coins." % price
+	coins -= price
+	var minutes := int(item.get("heal_minutes", 720))
+	heal_effects["meal"] = {
+		"item": "stew",
+		"health": int(item.get("heal", 0)),
+		"magic": int(item.get("magic", 0)),
+		"duration": minutes,
+		"ends": world_minutes() + minutes,
+		"restored_health": 0,
+		"restored_magic": 0,
+	}
+	return "You ate Stew. It will restore over %s." % _duration_text(minutes)
+
+
 func try_sell(item_id: String) -> String:
 	if not _take_from_bag(item_id):
 		return "That is not in your bag."
@@ -146,6 +185,7 @@ func equip_from_bag(item_id: String) -> String:
 			equipped["shield"] = ""
 	sync_weapon_grip()
 	health = mini(health, max_health())
+	refresh_look()
 	return "Equipped %s." % item.get("name", item_id)
 
 
@@ -157,6 +197,7 @@ func unequip_slot(slot: String) -> String:
 	equipped[slot] = ""
 	sync_weapon_grip()
 	health = mini(health, max_health())
+	refresh_look()
 	return "Put %s in your bag." % Items.display_name(current)
 
 
@@ -178,21 +219,101 @@ func claim_hunt() -> String:
 	for _ear in range(3):
 		_take_from_bag("goblin_ear")
 	coins += 80
-	return "Turned in 3 goblin ears for 80 coins."
+	hunt_turnins += 1
+	var text := "Turned in 3 goblin ears for 80 coins."
+	if guild_rank == 0:
+		text += complete_rank_quest()
+	return text
+
+
+func complete_rank_quest() -> String:
+	if guild_rank >= 7:
+		return ""
+	rank_quests += 1
+	if rank_quests >= 5:
+		guild_rank += 1
+		rank_quests = 0
+		return " Guild rank is now %s." % guild_rank_name()
+	return " Rank %s quests: %d / 5." % [guild_rank_name(), rank_quests]
+
+
+func guild_rank_name() -> String:
+	var ranks := ["F", "E", "D", "C", "B", "A", "S", "SS"]
+	return ranks[clampi(guild_rank, 0, ranks.size() - 1)]
+
+
+func in_dungeon() -> bool:
+	var at := global_position
+	if at.x > -960.0 and at.x < -390.0 and at.y > 0.0 and at.y < 540.0:
+		return true
+	return at.x > -1000.0 and at.x < 200.0 and at.y > 3000.0 and at.y < 5100.0
 
 
 func use_from_bag(item_id: String) -> String:
 	var item := Items.get_item(item_id)
+	if str(item.get("use", "")) == "dungeon_exit":
+		if not in_dungeon():
+			return "The dungeon exit only works inside the dungeon."
+		if not _take_from_bag(item_id):
+			return "That is not in your bag."
+		global_position = Vector2(-900, 560)
+		return "The dungeon exit takes you outside."
 	var heal := int(item.get("heal", 0))
-	if heal <= 0:
+	var magic_gain := int(item.get("magic", 0))
+	var slot := str(item.get("heal_slot", ""))
+	if heal <= 0 and magic_gain <= 0:
 		return "That cannot be used."
-	if health >= max_health():
+	if heal > 0 and magic_gain <= 0 and health >= max_health():
 		return "Your health is already full."
+	if magic_gain > 0 and heal <= 0 and magic >= max_magic():
+		return "Your magic is already full."
+	if slot != "" and heal_active(slot):
+		return _heal_busy_text(slot)
 	if not _take_from_bag(item_id):
 		return "That is not in your bag."
-	var before := health
-	health = mini(max_health(), health + heal)
-	return "Restored %d health." % (health - before)
+	var minutes := int(item.get("heal_minutes", 0))
+	if slot == "" or minutes <= 0:
+		if heal > 0:
+			health = mini(max_health(), health + heal)
+		if magic_gain > 0:
+			magic = mini(max_magic(), magic + magic_gain)
+		return "Restored."
+	heal_effects[slot] = {
+		"item": item_id,
+		"health": heal,
+		"magic": magic_gain,
+		"duration": minutes,
+		"ends": world_minutes() + minutes,
+		"restored_health": 0,
+		"restored_magic": 0,
+	}
+	return "%s will restore over %s." % [item.get("name", item_id), _duration_text(minutes)]
+
+
+func room_is_rented(room_index: int) -> bool:
+	if room_index < 0 or room_index >= inn_room_until.size():
+		return false
+	return int(inn_room_until[room_index]) > world_minutes()
+
+
+func room_hours_left(room_index: int) -> int:
+	if not room_is_rented(room_index):
+		return 0
+	var left := int(inn_room_until[room_index]) - world_minutes()
+	return int(ceil(float(left) / 60.0))
+
+
+func rent_inn_room(room_index: int) -> String:
+	const ROOM_PRICE := 20
+	if room_index < 0 or room_index >= inn_room_until.size():
+		return "That room is not here."
+	if room_is_rented(room_index):
+		return "Room %d is already yours for %d more hours." % [room_index + 1, room_hours_left(room_index)]
+	if coins < ROOM_PRICE:
+		return "A room costs %d coins." % ROOM_PRICE
+	coins -= ROOM_PRICE
+	inn_room_until[room_index] = world_minutes() + 24 * 60
+	return "You rented room %d for 24 hours." % (room_index + 1)
 
 
 func collect_spoils() -> Dictionary:
@@ -230,11 +351,85 @@ func world_minutes() -> int:
 	return (day - 1) * 24 * 60 + minute_of_day
 
 
+func heal_active(slot: String) -> bool:
+	if not heal_effects.has(slot):
+		return false
+	return world_minutes() < int(heal_effects[slot].get("ends", 0))
+
+
+func tick_heals() -> void:
+	var now := world_minutes()
+	var finished: Array[String] = []
+	for slot in heal_effects.keys():
+		var effect: Dictionary = heal_effects[slot]
+		var duration := maxi(1, int(effect.get("duration", 1)))
+		var ends := int(effect.get("ends", now))
+		var start := ends - duration
+		var elapsed := clampi(now - start, 0, duration)
+		var health_target := int(effect.get("health", 0))
+		var magic_target := int(effect.get("magic", 0))
+		if elapsed < duration:
+			health_target = int(floor(float(health_target) * float(elapsed) / float(duration)))
+			magic_target = int(floor(float(magic_target) * float(elapsed) / float(duration)))
+		var health_gain := health_target - int(effect.get("restored_health", 0))
+		var magic_gain := magic_target - int(effect.get("restored_magic", 0))
+		if health_gain > 0:
+			health = mini(max_health(), health + health_gain)
+		if magic_gain > 0:
+			magic = mini(max_magic(), magic + magic_gain)
+		effect["restored_health"] = health_target
+		effect["restored_magic"] = magic_target
+		heal_effects[slot] = effect
+		if now >= ends:
+			finished.append(str(slot))
+	for slot in finished:
+		heal_effects.erase(slot)
+
+
+func heal_status_text() -> String:
+	tick_heals()
+	var parts: PackedStringArray = []
+	for slot in ["food", "drink", "meal", "bandage"]:
+		if not heal_active(slot):
+			continue
+		var effect: Dictionary = heal_effects[slot]
+		var left := int(effect.get("ends", 0)) - world_minutes()
+		var name := Items.display_name(str(effect.get("item", "")))
+		parts.append("%s, %s left" % [name, _duration_text(left)])
+	if parts.is_empty():
+		return ""
+	return "Healing: " + ", ".join(parts)
+
+
+func _heal_busy_text(slot: String) -> String:
+	match slot:
+		"food":
+			return "You are already eating."
+		"drink":
+			return "You are already drinking."
+		"meal":
+			return "You are already eating a meal."
+		"bandage":
+			return "You already have a bandage on."
+		_:
+			return "That heal is already active."
+
+
+func _duration_text(minutes: int) -> String:
+	if minutes >= 60 and minutes % 60 == 0:
+		var hours := int(minutes / 60)
+		return "%d hour" % hours if hours == 1 else "%d hours" % hours
+	if minutes >= 60:
+		return "%d hours %d min" % [int(minutes / 60), minutes % 60]
+	return "%d min" % minutes
+
+
 func advance_minutes(amount: int) -> void:
 	minute_of_day += amount
 	while minute_of_day >= 24 * 60:
 		minute_of_day -= 24 * 60
 		day += 1
+	tick_heals()
 
 
 func sleep_hours(hours: int) -> void:
@@ -249,6 +444,7 @@ func sleep_until_morning() -> void:
 	else:
 		minute_of_day = morning
 		day += 1
+	tick_heals()
 	_restore_from_sleep()
 
 
@@ -316,6 +512,16 @@ func armor_text() -> String:
 	if armor_level >= MAX_LEVEL:
 		return "Max level"
 	return "%d / %d" % [armor_experience, exp_for_level(armor_level)]
+
+
+func monster_experience(monster_level: int) -> int:
+	var fight_level := maxi(monster_level, 1)
+	var base := 40 + fight_level * 10
+	var gap := level - fight_level
+	var gained := base
+	if gap > 0:
+		gained = int(round(float(base) * (1.0 - 0.02 * float(gap))))
+	return maxi(1, gained)
 
 
 func gain_experience(amount: int) -> int:
@@ -407,7 +613,24 @@ func level_up_text(levels_gained: int) -> String:
 	return text
 
 
+func _snap_camera() -> void:
+	camera.offset = global_position.round() - global_position
+
+
+func _process(_delta: float) -> void:
+	_snap_camera()
+
+
+func _update_camera_floor() -> void:
+	if global_position.y < 700.0:
+		camera.limit_bottom = 896
+	else:
+		camera.limit_bottom = int(MAP_SIZE.y)
+
+
 func _physics_process(_delta: float) -> void:
+	_update_camera_floor()
+	_snap_camera()
 	if in_combat:
 		velocity = Vector2.ZERO
 		return
@@ -427,5 +650,8 @@ func _physics_process(_delta: float) -> void:
 	var screen_width := get_viewport().get_visible_rect().size.x / camera.zoom.x
 	note_travel(before.distance_to(global_position), screen_width)
 
-	if direction.length_squared() > 0.0:
-		rotation = direction.angle()
+
+func refresh_look() -> void:
+	var look := get_node_or_null("Look")
+	if look != null and look.has_method("refresh"):
+		look.refresh()

@@ -1,0 +1,77 @@
+extends Node2D
+
+const PIXEL := 2
+const WIDTH := 50
+const HEIGHT := 32
+
+@export var role := "shop"
+
+const SKIN := Color(0.93, 0.72, 0.54)
+const SKIN_DARK := Color(0.78, 0.52, 0.36)
+const EYE := Color(0.10, 0.08, 0.08)
+const SHOE := Color(0.36, 0.22, 0.12)
+
+
+func _ready() -> void:
+	var sprite := Sprite2D.new()
+	sprite.centered = true
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.scale = Vector2(PIXEL * 0.7, PIXEL * 0.7)
+	sprite.texture = ImageTexture.create_from_image(_paint())
+	add_child(sprite)
+
+
+func _paint() -> Image:
+	var image := Image.create(WIDTH, HEIGHT, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var hair := Color(0.42, 0.28, 0.16)
+	var cloth := Color(0.28, 0.40, 0.62)
+	var cloth_dark := Color(0.18, 0.26, 0.42)
+	var pants := Color(0.24, 0.22, 0.28)
+	if role == "inn":
+		hair = Color(0.55, 0.32, 0.16)
+		cloth = Color(0.62, 0.28, 0.22)
+		cloth_dark = Color(0.42, 0.16, 0.14)
+		pants = Color(0.28, 0.22, 0.18)
+	elif role == "guild":
+		hair = Color(0.22, 0.18, 0.16)
+		cloth = Color(0.24, 0.32, 0.52)
+		cloth_dark = Color(0.14, 0.20, 0.34)
+		pants = Color(0.20, 0.20, 0.24)
+	elif role == "dungeon":
+		hair = Color(0.28, 0.22, 0.16)
+		cloth = Color(0.36, 0.28, 0.18)
+		cloth_dark = Color(0.22, 0.16, 0.10)
+		pants = Color(0.22, 0.18, 0.14)
+	_rect(image, 9, 2, 10, 2, hair)
+	_rect(image, 7, 4, 14, 4, hair)
+	_rect(image, 8, 6, 3, 2, hair)
+	_rect(image, 17, 6, 3, 2, hair)
+	_rect(image, 8, 8, 12, 7, SKIN)
+	_rect(image, 7, 9, 1, 4, SKIN)
+	_rect(image, 20, 9, 1, 4, SKIN)
+	_rect(image, 8, 14, 12, 1, SKIN_DARK)
+	_rect(image, 11, 10, 2, 2, EYE)
+	_rect(image, 16, 10, 2, 2, EYE)
+	_rect(image, 13, 13, 3, 1, SKIN_DARK)
+	_rect(image, 12, 15, 4, 2, SKIN)
+	_rect(image, 8, 17, 12, 8, cloth)
+	_rect(image, 8, 17, 12, 1, cloth_dark)
+	_rect(image, 13, 18, 2, 5, cloth_dark)
+	_rect(image, 6, 18, 2, 6, cloth)
+	_rect(image, 20, 18, 2, 6, cloth)
+	_rect(image, 6, 23, 2, 2, SKIN)
+	_rect(image, 20, 23, 2, 2, SKIN)
+	_rect(image, 9, 25, 4, 4, pants)
+	_rect(image, 15, 25, 4, 4, pants)
+	_rect(image, 8, 29, 5, 2, SHOE)
+	_rect(image, 15, 29, 5, 2, SHOE)
+	return image
+
+
+func _rect(image: Image, x: int, y: int, w: int, h: int, color: Color) -> void:
+	for py in range(y, y + h):
+		for px in range(x, x + w):
+			if px < 0 or py < 0 or px >= WIDTH or py >= HEIGHT:
+				continue
+			image.set_pixel(px, py, color)

@@ -49,7 +49,13 @@ func _bed_open() -> bool:
 	if bed != null and bed.choosing:
 		return true
 	var shop := get_parent().get_node_or_null("Shop")
-	return shop != null and shop.choosing
+	if shop != null and shop.choosing:
+		return true
+	var inn := get_parent().get_node_or_null("Inn")
+	if inn != null and inn.choosing:
+		return true
+	var guild := get_parent().get_node_or_null("Guild")
+	return guild != null and guild.choosing
 
 
 func _set_open(show_menu: bool) -> void:

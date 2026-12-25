@@ -31,6 +31,7 @@ var bag_page: VBoxContainer
 var bag_list: VBoxContainer
 var bag_status: Label
 var defence_label: Label
+var heal_label: Label
 var character_tab: Button
 var equipment_tab: Button
 var bag_tab: Button
@@ -81,7 +82,13 @@ func _bed_open() -> bool:
 	if bed != null and bed.choosing:
 		return true
 	var shop := get_parent().get_node_or_null("Shop")
-	return shop != null and shop.choosing
+	if shop != null and shop.choosing:
+		return true
+	var inn := get_parent().get_node_or_null("Inn")
+	if inn != null and inn.choosing:
+		return true
+	var guild := get_parent().get_node_or_null("Guild")
+	return guild != null and guild.choosing
 
 
 func _set_open(show_menu: bool) -> void:
@@ -102,6 +109,8 @@ func _refresh() -> void:
 	detail_labels["vitality"].text = "Health %d / %d. +2 each level." % [player.health, player.max_health()]
 	detail_labels["luck"].text = "Critical hits, dodges, and escape. +1 every 5 levels."
 	defence_label.text = "Defence %d, reduces damage by %d. A hit still deals at least 1." % [player.defence_value(), player.defence_reduction()]
+	heal_label.text = str(player.heal_status_text())
+	heal_label.visible = heal_label.text != ""
 	level_label.text = "Level %d     %d coins" % [player.level, player.coins]
 	exp_label.text = "Experience  %s" % player.experience_text()
 	_set_bar(exp_bar, player.experience, player.exp_for_level(player.level))
@@ -196,6 +205,11 @@ func _build_menu() -> void:
 	defence_label.add_theme_font_size_override("font_size", 16)
 	defence_label.add_theme_color_override("font_color", Color(0.72, 0.78, 0.86))
 	character_page.add_child(defence_label)
+	heal_label = Label.new()
+	heal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heal_label.add_theme_font_size_override("font_size", 16)
+	heal_label.add_theme_color_override("font_color", Color(0.62, 0.82, 0.62))
+	character_page.add_child(heal_label)
 	character_page.add_child(_section_label("Skills"))
 	character_page.add_child(_skill_block(
 		"Heavy Sword Strike",
@@ -369,7 +383,7 @@ func _bag_row(item_id: String, count: int) -> Panel:
 	words.add_child(detail)
 	row.add_child(words)
 	var action := "Equip"
-	if int(item.get("heal", 0)) > 0:
+	if int(item.get("heal", 0)) > 0 or int(item.get("magic", 0)) > 0 or str(item.get("use", "")) != "":
 		action = "Use"
 	elif str(item.get("slot", "")) == "":
 		action = ""

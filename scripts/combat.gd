@@ -18,6 +18,7 @@ var fighting := false
 var waiting_for_player := false
 var outcome_ready := false
 var lines: Array[String] = []
+var return_position := Vector2.ZERO
 
 var screen: ColorRect
 var status_label: Label
@@ -80,6 +81,7 @@ func begin(bandit: Area2D) -> void:
 	if fighting or bandit.defeated:
 		return
 	enemy = bandit
+	return_position = player.global_position
 	player.defending = false
 	enemy.defending = false
 	player.in_combat = true
@@ -129,9 +131,9 @@ func _apply_defence(defender: Node, damage: int) -> int:
 func _run() -> void:
 	var players_turn := _player_goes_first()
 	if players_turn:
-		_log("Your Speed %d acts before %s's Speed %d." % [_power(player, "speed"), enemy.display_name, enemy.speed])
+		_log("Your Speed %d acts before %s's Speed %s." % [_power(player, "speed"), enemy.display_name, _speed_text(enemy.speed)])
 	else:
-		_log("%s's Speed %d acts before your Speed %d." % [enemy.display_name, enemy.speed, _power(player, "speed")])
+		_log("%s's Speed %s acts before your Speed %d." % [enemy.display_name, _speed_text(enemy.speed), _power(player, "speed")])
 
 	while fighting and player.health > 0 and enemy.health > 0:
 		if players_turn:
@@ -184,6 +186,12 @@ func _power(fighter: Node, stat_name: String) -> int:
 	return int(fighter.get(stat_name))
 
 
+func _speed_text(value: float) -> String:
+	if is_equal_approx(value, round(value)):
+		return str(int(round(value)))
+	return "%.1f" % value
+
+
 func _choose_player_action() -> String:
 	_show_commands()
 	_set_commands_enabled(true)
@@ -206,6 +214,10 @@ func _on_action(action: String) -> void:
 		return
 	if action == "bandage" and int(player.health) >= int(player.max_health()):
 		_log("Your health is already full.")
+		_set_commands_enabled(true)
+		return
+	if action == "bandage" and bool(player.heal_active("bandage")):
+		_log("You already have a bandage on.")
 		_set_commands_enabled(true)
 		return
 	waiting_for_player = false
@@ -235,7 +247,6 @@ func _try_flee() -> bool:
 
 func _add_mastery_exp() -> void:
 	var gained: int = player.gain_mastery_experience(1)
-	_log("Sword Mastery gains 1 exp. %s" % player.mastery_text())
 	if gained > 0:
 		_log("Sword Mastery reaches level %d. Sword damage +%d." % [player.mastery_level, player.mastery_level])
 	_refresh()
@@ -243,7 +254,6 @@ func _add_mastery_exp() -> void:
 
 func _add_armor_exp() -> void:
 	var gained: int = player.gain_armor_experience(1)
-	_log("Armor Mastery gains 1 exp. %s" % player.armor_text())
 	if gained > 0:
 		_log("Armor Mastery reaches level %d. Defence +%d." % [player.armor_level, player.armor_level])
 	_refresh()
@@ -286,18 +296,18 @@ func _strike(attacker: Node, defender: Node, player_attacking: bool, heavy: bool
 		elif hit.crit:
 			_log("Critical hit for %d. Luck %d." % [hit.damage, attacker.luck])
 		elif hit.blocked:
-			_log("You hit %s for %d through a guard. Strength %d." % [enemy.display_name, hit.damage, _power(attacker, "strength")])
+			_log("You hit %s for %d through a guard." % [enemy.display_name, hit.damage])
 		else:
-			_log("You hit %s for %d. Strength %d." % [enemy.display_name, hit.damage, _power(attacker, "strength")])
+			_log("You hit %s for %d." % [enemy.display_name, hit.damage])
 	else:
 		if hit.crit and hit.blocked:
 			_log("%s critically hits you for %d, and your guard holds. Luck %d." % [enemy.display_name, hit.damage, attacker.luck])
 		elif hit.crit:
 			_log("%s critically hits you for %d. Luck %d." % [enemy.display_name, hit.damage, attacker.luck])
 		elif hit.blocked:
-			_log("%s hits you for %d. Your guard holds. Strength %d." % [enemy.display_name, hit.damage, _power(attacker, "strength")])
+			_log("%s hits you for %d. Your guard holds." % [enemy.display_name, hit.damage])
 		else:
-			_log("%s hits you for %d. Strength %d." % [enemy.display_name, hit.damage, _power(attacker, "strength")])
+			_log("%s hits you for %d." % [enemy.display_name, hit.damage])
 	_refresh()
 
 
@@ -309,8 +319,9 @@ func _finish(result: String) -> void:
 	match result:
 		"win":
 			_log("%s falls." % enemy.display_name)
-			var levels_gained: int = player.gain_experience(player.VICTORY_EXP)
-			_log("You gain %d experience. %s" % [player.VICTORY_EXP, player.experience_text()])
+			var gained_exp: int = player.monster_experience(int(enemy.level))
+			var levels_gained: int = player.gain_experience(gained_exp)
+			_log("You gain %d experience. %s" % [gained_exp, player.experience_text()])
 			if levels_gained > 0:
 				_log(player.level_up_text(levels_gained))
 			var spoils: Dictionary = player.collect_spoils()
@@ -361,23 +372,13 @@ func _shutdown() -> void:
 	waiting_for_player = false
 	player.in_combat = false
 	player.defending = false
+	player.global_position = return_position
 	if enemy:
-		_step_back()
 		if not enemy.defeated:
 			enemy.defending = false
 			enemy.rearm()
 	screen.visible = false
 	lines.clear()
-
-
-func _step_back() -> void:
-	var away: Vector2 = player.global_position - enemy.global_position
-	if away.length() < 1.0:
-		away = Vector2.DOWN
-	var dest := enemy.global_position + away.normalized() * 72.0
-	dest.x = clampf(dest.x, 40.0, 2520.0)
-	dest.y = clampf(dest.y, 40.0, 600.0)
-	player.global_position = dest
 
 
 func _pause(seconds: float) -> void:
@@ -418,7 +419,7 @@ func _refresh() -> void:
 	if int(enemy.level) > 0:
 		enemy_title += "   Lv %d" % int(enemy.level)
 	enemy_name_label.text = enemy_title
-	enemy_stats_label.text = "Strength %d    Speed %d\nVitality %d    Luck %d" % [enemy.strength, enemy.speed, enemy.vitality, enemy.luck]
+	enemy_stats_label.text = "Strength %d    Speed %s\nVitality %d    Luck %d\nDefence %d" % [enemy.strength, _speed_text(enemy.speed), enemy.vitality, enemy.luck, int(enemy.defence)]
 	player_guard_label.text = "Guarding" if player.defending else ""
 	enemy_guard_label.text = "Guarding" if enemy.defending else ""
 
@@ -448,7 +449,7 @@ func _set_commands_enabled(enabled: bool) -> void:
 			elif child == bandage_button:
 				var count := int(player.bandage_count())
 				child.text = "Bandage %d  [5]" % count
-				child.disabled = (not enabled) or count <= 0
+				child.disabled = (not enabled) or count <= 0 or bool(player.heal_active("bandage"))
 			else:
 				child.disabled = not enabled
 
