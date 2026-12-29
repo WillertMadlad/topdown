@@ -1,6 +1,6 @@
 extends CharacterBody2D
 
-const MAP_SIZE := Vector2(2816, 5100)
+const MAP_SIZE := Vector2(2816, 5600)
 const MAX_LEVEL := 100
 const BASE_EXP := 100
 const EXP_GROWTH := 1.5
@@ -33,6 +33,8 @@ var heal_effects := {}
 var coins := 0
 var inn_room_until: Array = [0, 0, 0]
 var hunt_turnins := 0
+var relic_turnins := 0
+var quests := {"relic": "none"}
 var chest_opened := false
 var guild_rank := 0
 var rank_quests := 0
@@ -221,6 +223,35 @@ func claim_hunt() -> String:
 	coins += 80
 	hunt_turnins += 1
 	var text := "Turned in 3 goblin ears for 80 coins."
+	if guild_rank == 0:
+		text += complete_rank_quest()
+	return text
+
+
+func quest_state(quest_name: String) -> String:
+	return str(quests.get(quest_name, "none"))
+
+
+func accept_relic_quest() -> String:
+	if str(quests.get("relic", "none")) != "none":
+		return "Seraphine has already taken care of that."
+	quests["relic"] = "accepted"
+	return "Quest accepted: Relic Recovery. It shows in the guild Quests tab."
+
+
+func claim_relic() -> String:
+	var state := str(quests.get("relic", "none"))
+	if state == "turned_in":
+		return "The relic quest is complete."
+	if state != "accepted":
+		return "No relic quest is active. Talk to Seraphine at the guild."
+	if item_count("relic") < 1:
+		return "You need the Sealed Relic. You have none."
+	_take_from_bag("relic")
+	coins += 120
+	relic_turnins += 1
+	quests["relic"] = "turned_in"
+	var text := "Returned the Sealed Relic for 120 coins."
 	if guild_rank == 0:
 		text += complete_rank_quest()
 	return text

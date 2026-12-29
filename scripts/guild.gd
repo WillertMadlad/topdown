@@ -7,8 +7,12 @@ var prompt: CanvasLayer
 var hint: Label
 var rank_label: Label
 var note_label: Label
+var quest_box: VBoxContainer
+var board_box: VBoxContainer
 var hunt_label: Label
 var hunt_button: Button
+var quest_label: Label
+var quest_button: Button
 var status_label: Label
 
 
@@ -61,7 +65,7 @@ func _blocked() -> bool:
 	var stats := get_parent().get_node_or_null("PlayerMenu")
 	if stats != null and stats.is_open:
 		return true
-	for other_name in ["Bed", "Shop", "Inn", "DungeonVendor"]:
+	for other_name in ["Bed", "Shop", "Inn", "DungeonVendor", "QuestGiver"]:
 		var other := get_parent().get_node_or_null(other_name)
 		if other != null and other.choosing:
 			return true
@@ -78,7 +82,14 @@ func _set_choosing(show_choices: bool) -> void:
 		rank_label.text = "Rank: %s    Level %d" % [player.guild_rank_name(), int(player.level)]
 		note_label.text = _rank_note()
 		status_label.text = ""
+		_set_tab(true)
 		_refresh_hunt()
+		_refresh_quest()
+
+
+func _set_tab(show_quests: bool) -> void:
+	quest_box.visible = show_quests
+	board_box.visible = not show_quests
 
 
 func _rank_note() -> String:
@@ -103,6 +114,36 @@ func _claim_hunt() -> void:
 	rank_label.text = "Rank: %s    Level %d" % [player.guild_rank_name(), int(player.level)]
 	note_label.text = _rank_note()
 	_refresh_hunt()
+	_refresh_quest()
+
+
+func _refresh_quest() -> void:
+	var state := str(player.quest_state("relic"))
+	var relic := int(player.item_count("relic"))
+	if state == "none":
+		quest_label.text = "Relic Recovery  (one-time quest)\nNot accepted yet.\nSeraphine by the guild counter can offer it."
+		quest_button.text = "Not accepted"
+		quest_button.disabled = true
+	elif state == "accepted":
+		quest_label.text = "Relic Recovery  (one-time quest)\nThe Sealed Relic sleeps in a dungeon chest.\nBring it back for 120 coins.\nRelic: %d" % relic
+		if relic >= 1:
+			quest_button.text = "Turn in"
+			quest_button.disabled = false
+		else:
+			quest_button.text = "Need relic"
+			quest_button.disabled = true
+	else:
+		quest_box.visible = false
+		quest_label.text = ""
+		quest_button.visible = false
+
+
+func _claim_relic() -> void:
+	status_label.text = str(player.claim_relic())
+	rank_label.text = "Rank: %s    Level %d" % [player.guild_rank_name(), int(player.level)]
+	note_label.text = _rank_note()
+	_refresh_hunt()
+	_refresh_quest()
 
 
 func _build_prompt() -> void:
@@ -170,19 +211,61 @@ func _build_prompt() -> void:
 	note_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
 	box.add_child(note_label)
 
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	box.add_child(tabs)
+
+	var quests_tab := Button.new()
+	quests_tab.text = "Quests"
+	quests_tab.focus_mode = Control.FOCUS_NONE
+	quests_tab.custom_minimum_size = Vector2(0, 40)
+	quests_tab.add_theme_font_size_override("font_size", 18)
+	quests_tab.pressed.connect(func() -> void: _set_tab(true))
+	tabs.add_child(quests_tab)
+
+	var board_tab := Button.new()
+	board_tab.text = "Board"
+	board_tab.focus_mode = Control.FOCUS_NONE
+	board_tab.custom_minimum_size = Vector2(0, 40)
+	board_tab.add_theme_font_size_override("font_size", 18)
+	board_tab.pressed.connect(func() -> void: _set_tab(false))
+	tabs.add_child(board_tab)
+
+	quest_box = VBoxContainer.new()
+	quest_box.add_theme_constant_override("separation", 10)
+	box.add_child(quest_box)
+
+	quest_label = Label.new()
+	quest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quest_label.add_theme_font_size_override("font_size", 16)
+	quest_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
+	quest_box.add_child(quest_label)
+
+	quest_button = Button.new()
+	quest_button.focus_mode = Control.FOCUS_NONE
+	quest_button.custom_minimum_size = Vector2(0, 42)
+	quest_button.add_theme_font_size_override("font_size", 18)
+	quest_button.pressed.connect(_claim_relic)
+	quest_box.add_child(quest_button)
+
+	board_box = VBoxContainer.new()
+	board_box.add_theme_constant_override("separation", 10)
+	box.add_child(board_box)
+
 	hunt_label = Label.new()
 	hunt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hunt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hunt_label.add_theme_font_size_override("font_size", 16)
 	hunt_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
-	box.add_child(hunt_label)
+	board_box.add_child(hunt_label)
 
 	hunt_button = Button.new()
 	hunt_button.focus_mode = Control.FOCUS_NONE
 	hunt_button.custom_minimum_size = Vector2(0, 42)
 	hunt_button.add_theme_font_size_override("font_size", 18)
 	hunt_button.pressed.connect(_claim_hunt)
-	box.add_child(hunt_button)
+	board_box.add_child(hunt_button)
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

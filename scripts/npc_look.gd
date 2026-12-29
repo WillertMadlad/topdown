@@ -34,10 +34,9 @@ func _paint() -> Image:
 		cloth_dark = Color(0.42, 0.16, 0.14)
 		pants = Color(0.28, 0.22, 0.18)
 	elif role == "guild":
-		hair = Color(0.22, 0.18, 0.16)
-		cloth = Color(0.24, 0.32, 0.52)
-		cloth_dark = Color(0.14, 0.20, 0.34)
-		pants = Color(0.20, 0.20, 0.24)
+		hair = Color(0.52, 0.28, 0.16)
+		cloth = Color(0.40, 0.22, 0.38)
+		cloth_dark = Color(0.28, 0.14, 0.26)
 	elif role == "dungeon":
 		hair = Color(0.28, 0.22, 0.16)
 		cloth = Color(0.36, 0.28, 0.18)
@@ -62,8 +61,15 @@ func _paint() -> Image:
 	_rect(image, 20, 18, 2, 6, cloth)
 	_rect(image, 6, 23, 2, 2, SKIN)
 	_rect(image, 20, 23, 2, 2, SKIN)
-	_rect(image, 9, 25, 4, 4, pants)
-	_rect(image, 15, 25, 4, 4, pants)
+	if role == "guild":
+		_rect(image, 6, 8, 2, 9, hair)
+		_rect(image, 20, 8, 2, 9, hair)
+		_rect(image, 8, 24, 12, 1, cloth_dark)
+		_rect(image, 8, 25, 12, 4, cloth)
+		_rect(image, 7, 27, 14, 2, cloth)
+	else:
+		_rect(image, 9, 25, 4, 4, pants)
+		_rect(image, 15, 25, 4, 4, pants)
 	_rect(image, 8, 29, 5, 2, SHOE)
 	_rect(image, 15, 29, 5, 2, SHOE)
 	return image

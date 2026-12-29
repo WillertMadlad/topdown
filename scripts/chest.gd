@@ -1,6 +1,7 @@
 extends Area2D
 
 const Items = preload("res://scripts/items.gd")
+
 const LEATHER := ["leather_helm", "leather_body", "leather_legs", "leather_gloves", "leather_boots"]
 
 var player_near := false
@@ -68,9 +69,10 @@ func _open() -> void:
 		return
 	var item_id: String = LEATHER[randi() % LEATHER.size()]
 	player.bag.append(item_id)
+	player.bag.append("relic")
 	player.chest_opened = true
 	refresh()
-	hint.text = "You found %s." % Items.display_name(item_id)
+	hint.text = "You found %s and the Sealed Relic. The Guild will want it." % Items.display_name(item_id)
 	hint.visible = true
 
 

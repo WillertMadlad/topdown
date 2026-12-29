@@ -121,6 +121,14 @@ const CATALOG := {
 		"bonuses": {},
 		"blurb": "A bone left by a skeleton.",
 	},
+	"relic": {
+		"name": "Sealed Relic",
+		"slot": "",
+		"hands": 0,
+		"price": 0,
+		"bonuses": {},
+		"blurb": "A quest item. Bring it to the Guild.",
+	},
 	"dungeon_exit": {
 		"name": "Dungeon Exit",
 		"slot": "",

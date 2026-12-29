@@ -63,6 +63,8 @@ static func save_player(player: Node, slot: int) -> bool:
 		"guild_rank": player.guild_rank,
 		"rank_quests": player.rank_quests,
 		"hunt_turnins": player.hunt_turnins,
+		"relic_turnins": player.relic_turnins,
+		"quests": player.quests,
 		"chest_opened": player.chest_opened,
 		"heal_effects": player.heal_effects,
 		"bag": player.bag,
@@ -96,6 +98,12 @@ static func apply_slot(player: Node, slot: int) -> bool:
 	player.guild_rank = int(data.get("guild_rank", 0))
 	player.rank_quests = int(data.get("rank_quests", 0))
 	player.hunt_turnins = int(data.get("hunt_turnins", 0))
+	player.relic_turnins = int(data.get("relic_turnins", 0))
+	player.quests = {"relic": "none"}
+	var saved_quests = data.get("quests", {})
+	if typeof(saved_quests) == TYPE_DICTIONARY:
+		for quest_name in player.quests.keys():
+			player.quests[quest_name] = str(saved_quests.get(quest_name, "none"))
 	player.chest_opened = bool(data.get("chest_opened", false))
 	player.heal_effects = {}
 	var saved_heals = data.get("heal_effects", {})

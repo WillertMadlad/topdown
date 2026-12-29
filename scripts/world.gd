@@ -1,6 +1,10 @@
 extends Node2D
 
-const MAP_SIZE := Vector2(2816, 5100)
+const MAP_SIZE := Vector2(2816, 5600)
+const BASEMENT_ONE_ORIGIN := Vector2(-930, 3120)
+const BASEMENT_ONE_ROWS := 20
+const BASEMENT_TWO_ORIGIN := Vector2(-930, 4700)
+const BASEMENT_TWO_ROWS := 10
 const WEST_EDGE := -1216.0
 const NORTH_EDGE := -256.0
 const SOUTH_EDGE := 896.0
@@ -8,6 +12,10 @@ const PLAY_WEST := -960.0
 const PLAY_EAST := 2560.0
 const PLAY_SOUTH := 640.0
 const WALL_THICKNESS := 32.0
+const MAZE_ORIGIN := Vector2(-930, -176)
+const MAZE_CELL := 44.0
+const MAZE_WALL := 24.0
+const MAZE_SIZE := 10.0 * MAZE_CELL + 11.0 * MAZE_WALL
 const TreeArt = preload("res://scripts/tree_art.gd")
 
 var tree_textures := {}
@@ -136,7 +144,7 @@ func _add_forest() -> void:
 
 
 func _add_west() -> void:
-	_add_patch(Rect2(PLAY_WEST, 0, -PLAY_WEST, 640), Color(0.26, 0.32, 0.20))
+	_add_patch(Rect2(PLAY_WEST, 0, -PLAY_WEST, PLAY_SOUTH), Color(0.26, 0.32, 0.20))
 	_add_patch(Rect2(-160, 40, 110, 200), Color(0.22, 0.28, 0.18))
 	_add_patch(Rect2(-160, 300, 110, 160), Color(0.24, 0.30, 0.18))
 	_add_road(Rect2(-920, 536, 960, 56))
@@ -156,10 +164,10 @@ func _add_west() -> void:
 func _add_dungeon_maze() -> void:
 	var stone := Color(0.34, 0.34, 0.36)
 	var floor_color := Color(0.11, 0.10, 0.12)
-	var origin := Vector2(-930, 6)
-	var cell := 44.0
-	var wall := 8.0
-	var maze_size := 10.0 * cell + 11.0 * wall
+	var origin := MAZE_ORIGIN
+	var cell := MAZE_CELL
+	var wall := MAZE_WALL
+	var maze_size := MAZE_SIZE
 	_add_patch(Rect2(origin.x - 8, origin.y - 8, maze_size + 16, maze_size + 16), Color(0.18, 0.18, 0.20))
 	_add_patch(Rect2(origin.x, origin.y, maze_size, maze_size), floor_color)
 	var horizontal := [
@@ -173,7 +181,7 @@ func _add_dungeon_maze() -> void:
 		".....##.##",
 		"....##..#.",
 		"...##.....",
-		"#########.",
+		"##########",
 	]
 	var vertical := [
 		"##########",
@@ -203,9 +211,9 @@ func _add_dungeon_maze() -> void:
 	for torch in [Vector2(1, 1), Vector2(4, 3), Vector2(7, 6), Vector2(2, 8), Vector2(8, 2)]:
 		var torch_at := _maze_cell(origin, cell, wall, int(torch.x), 9 - int(torch.y))
 		_add_patch(Rect2(torch_at.x - 4, torch_at.y - 4, 8, 8), Color(0.95, 0.62, 0.22))
-	var exit_at := _maze_cell(origin, cell, wall, 9, 0)
+	var exit_at := _maze_exit_at()
 	_add_stairs_mark(exit_at, "Down")
-	_add_stairs(exit_at, Vector2(-900, 4138))
+	_add_stairs(exit_at, _basement_ladder_pos(BASEMENT_ONE_ORIGIN, BASEMENT_ONE_ROWS))
 	_add_signpost(Vector2(-370, 500), "DUNGEON")
 	_add_keeper(Vector2(-300, 564), "dungeon")
 	_add_dungeon_vendor(Vector2(-300, 564))
@@ -228,14 +236,22 @@ func _maze_cell(origin: Vector2, cell: float, wall: float, col: int, row: int) -
 	)
 
 
+func _maze_exit_at() -> Vector2:
+	return _maze_cell(MAZE_ORIGIN, MAZE_CELL, MAZE_WALL, 9, 0)
+
+
+func _maze_margin_rect() -> Rect2:
+	return Rect2(MAZE_ORIGIN - Vector2(8.0, 8.0), Vector2(MAZE_SIZE + 16.0, MAZE_SIZE + 16.0))
+
+
 func _add_dungeon_basement() -> void:
 	var stone := Color(0.34, 0.34, 0.36)
 	var floor_color := Color(0.11, 0.10, 0.12)
-	var origin := Vector2(-930, 3120)
-	var cell := 44.0
-	var wall := 8.0
+	var origin := BASEMENT_ONE_ORIGIN
+	var cell := MAZE_CELL
+	var wall := MAZE_WALL
 	var cols := 10
-	var rows := 20
+	var rows := BASEMENT_ONE_ROWS
 	var maze_w := float(cols) * cell + float(cols + 1) * wall
 	var maze_h := float(rows) * cell + float(rows + 1) * wall
 	_add_patch(Rect2(origin.x - 16, origin.y - 16, maze_w + 32, maze_h + 88), Color(0.07, 0.07, 0.08))
@@ -246,8 +262,6 @@ func _add_dungeon_basement() -> void:
 	for row in range(rows + 1):
 		for col in range(cols):
 			var solid := row == 0 or row == rows or not bool(south[row - 1][col])
-			if row == rows and col == 0:
-				solid = false
 			if solid:
 				_add_wall(Rect2(origin.x + col * (cell + wall), origin.y + row * (cell + wall), cell + wall, wall), stone)
 	for col in range(cols + 1):
@@ -256,15 +270,10 @@ func _add_dungeon_basement() -> void:
 			if solid:
 				_add_wall(Rect2(origin.x + col * (cell + wall), origin.y + row * (cell + wall), wall, cell + wall), stone)
 	var entrance := _maze_cell(origin, cell, wall, 0, rows - 1)
-	var stub_top := origin.y + maze_h
-	_add_patch(Rect2(entrance.x - cell * 0.5, stub_top, cell, 56), floor_color)
-	_add_wall(Rect2(entrance.x - cell * 0.5 - wall, stub_top, wall, 56), stone)
-	_add_wall(Rect2(entrance.x + cell * 0.5, stub_top, wall, 56), stone)
-	_add_wall(Rect2(entrance.x - cell * 0.5 - wall, stub_top + 56, cell + wall * 2.0, wall), stone)
-	var stairs_at := Vector2(entrance.x, stub_top + 28)
+	var stairs_at := entrance
 	_add_stairs_mark(stairs_at, "Up")
-	_add_stairs(stairs_at, Vector2(-432, 88))
-	_add_treasure_chest(entrance + Vector2(0, -12))
+	_add_stairs(stairs_at, _maze_exit_at())
+	_add_treasure_chest(_maze_cell(origin, cell, wall, 1, 16))
 	for torch in [Vector2(0, 19), Vector2(3, 14), Vector2(7, 10), Vector2(2, 6), Vector2(8, 3), Vector2(5, 0)]:
 		var torch_at := _maze_cell(origin, cell, wall, int(torch.x), int(torch.y))
 		_add_patch(Rect2(torch_at.x - 4, torch_at.y - 4, 8, 8), Color(0.95, 0.62, 0.22))
@@ -272,7 +281,7 @@ func _add_dungeon_basement() -> void:
 	var ladder_cell: Vector2i = order[order.size() - 1]
 	var ladder_at := _maze_cell(origin, cell, wall, ladder_cell.x, ladder_cell.y)
 	_add_ladder_mark(ladder_at, "Down")
-	_add_stairs(ladder_at, Vector2(-900, 4878))
+	_add_stairs(ladder_at, _basement_ladder_pos(BASEMENT_TWO_ORIGIN, BASEMENT_TWO_ROWS))
 	for index in range(10):
 		var skeleton: Node = load("res://scenes/skeleton.tscn").instantiate()
 		skeleton.name = "BasementSkeleton%d" % (index + 1)
@@ -290,11 +299,11 @@ func _add_dungeon_basement() -> void:
 func _add_dungeon_basement_two() -> void:
 	var stone := Color(0.34, 0.34, 0.36)
 	var floor_color := Color(0.11, 0.10, 0.12)
-	var origin := Vector2(-930, 4380)
-	var cell := 44.0
-	var wall := 8.0
+	var origin := BASEMENT_TWO_ORIGIN
+	var cell := MAZE_CELL
+	var wall := MAZE_WALL
 	var cols := 20
-	var rows := 10
+	var rows := BASEMENT_TWO_ROWS
 	var maze_w := float(cols) * cell + float(cols + 1) * wall
 	var maze_h := float(rows) * cell + float(rows + 1) * wall
 	_add_patch(Rect2(origin.x - 16, origin.y - 16, maze_w + 32, maze_h + 88), Color(0.07, 0.07, 0.08))
@@ -305,8 +314,6 @@ func _add_dungeon_basement_two() -> void:
 	for row in range(rows + 1):
 		for col in range(cols):
 			var solid := row == 0 or row == rows or not bool(south[row - 1][col])
-			if row == rows and col == 0:
-				solid = false
 			if solid:
 				_add_wall(Rect2(origin.x + col * (cell + wall), origin.y + row * (cell + wall), cell + wall, wall), stone)
 	for col in range(cols + 1):
@@ -315,26 +322,29 @@ func _add_dungeon_basement_two() -> void:
 			if solid:
 				_add_wall(Rect2(origin.x + col * (cell + wall), origin.y + row * (cell + wall), wall, cell + wall), stone)
 	var entrance := _maze_cell(origin, cell, wall, 0, rows - 1)
-	var stub_top := origin.y + maze_h
-	_add_patch(Rect2(entrance.x - cell * 0.5, stub_top, cell, 56), floor_color)
-	_add_wall(Rect2(entrance.x - cell * 0.5 - wall, stub_top, wall, 56), stone)
-	_add_wall(Rect2(entrance.x + cell * 0.5, stub_top, wall, 56), stone)
-	_add_wall(Rect2(entrance.x - cell * 0.5 - wall, stub_top + 56, cell + wall * 2.0, wall), stone)
-	var ladder_at := Vector2(entrance.x, stub_top + 28)
+	var ladder_at := entrance
 	_add_ladder_mark(ladder_at, "Up")
-	_add_stairs(ladder_at, _basement_ladder_return())
+	_add_stairs(ladder_at, _basement_ladder_pos(BASEMENT_ONE_ORIGIN, BASEMENT_ONE_ROWS))
 	for torch in [Vector2(0, 9), Vector2(5, 7), Vector2(10, 4), Vector2(15, 6), Vector2(19, 2), Vector2(8, 1)]:
 		var torch_at := _maze_cell(origin, cell, wall, int(torch.x), int(torch.y))
 		_add_patch(Rect2(torch_at.x - 4, torch_at.y - 4, 8, 8), Color(0.95, 0.62, 0.22))
+	var order := _maze_order(east, south, cols, rows, Vector2i(0, rows - 1))
+	for index in range(10):
+		var warrior: Node = load("res://scenes/skeleton_warrior.tscn").instantiate()
+		warrior.name = "BasementWarrior%d" % (index + 1)
+		var warrior_cell: Vector2i = order[10 + index * 5]
+		warrior.position = _maze_cell(origin, cell, wall, warrior_cell.x, warrior_cell.y)
+		add_child(warrior)
+	for index in range(10):
+		var knight: Node = load("res://scenes/skeleton_knight.tscn").instantiate()
+		knight.name = "BasementKnight%d" % (index + 1)
+		var knight_cell: Vector2i = order[order.size() - 6 - index * 7]
+		knight.position = _maze_cell(origin, cell, wall, knight_cell.x, knight_cell.y)
+		add_child(knight)
 
 
-func _basement_ladder_return() -> Vector2:
-	var origin := Vector2(-930, 3120)
-	var maze := _carve_maze(10, 20, 20)
-	var order := _maze_order(maze.east, maze.south, 10, 20, Vector2i(0, 19))
-	var ladder_cell: Vector2i = order[order.size() - 1]
-	var ladder_at := _maze_cell(origin, 44.0, 8.0, ladder_cell.x, ladder_cell.y)
-	return ladder_at + Vector2(0, 18)
+func _basement_ladder_pos(origin: Vector2, rows: int) -> Vector2:
+	return _maze_cell(origin, MAZE_CELL, MAZE_WALL, 0, rows - 1)
 
 
 func _carve_maze(cols: int, rows: int, seed_value: int) -> Dictionary:
@@ -896,6 +906,7 @@ func _add_guild() -> void:
 	_add_rug(Rect2(840, 400, 72, 44))
 	_add_plant(Vector2(910, 330))
 	_add_keeper(Vector2(890, 280), "guild")
+	_add_quest_giver(Vector2(890, 278))
 	_add_signpost(Vector2(908, 478), "GUILD")
 	var guild := Area2D.new()
 	guild.name = "Guild"
@@ -945,11 +956,14 @@ func _add_edge_forest() -> void:
 	var block := Color(0.08, 0.22, 0.12)
 	_add_patch(Rect2(WEST_EDGE, NORTH_EDGE, PLAY_WEST - WEST_EDGE, SOUTH_EDGE - NORTH_EDGE), floor_color)
 	_add_patch(Rect2(PLAY_EAST, NORTH_EDGE, MAP_SIZE.x - PLAY_EAST, SOUTH_EDGE - NORTH_EDGE), floor_color)
-	_add_patch(Rect2(WEST_EDGE, NORTH_EDGE, MAP_SIZE.x - WEST_EDGE, -NORTH_EDGE), floor_color)
+	var maze := _maze_margin_rect()
+	_add_patch(Rect2(WEST_EDGE, NORTH_EDGE, maze.position.x - WEST_EDGE, -NORTH_EDGE), floor_color)
+	_add_patch(Rect2(maze.end.x, NORTH_EDGE, MAP_SIZE.x - maze.end.x, -NORTH_EDGE), floor_color)
 	_add_patch(Rect2(WEST_EDGE, PLAY_SOUTH, MAP_SIZE.x - WEST_EDGE, SOUTH_EDGE - PLAY_SOUTH), floor_color)
 	_add_wall(Rect2(WEST_EDGE, NORTH_EDGE, PLAY_WEST - WEST_EDGE, SOUTH_EDGE - NORTH_EDGE), block)
 	_add_wall(Rect2(PLAY_EAST, NORTH_EDGE, MAP_SIZE.x - PLAY_EAST, SOUTH_EDGE - NORTH_EDGE), block)
-	_add_wall(Rect2(WEST_EDGE, NORTH_EDGE, MAP_SIZE.x - WEST_EDGE, -NORTH_EDGE), block)
+	_add_wall(Rect2(WEST_EDGE, NORTH_EDGE, maze.position.x - WEST_EDGE, -NORTH_EDGE), block)
+	_add_wall(Rect2(maze.end.x, NORTH_EDGE, MAP_SIZE.x - maze.end.x, -NORTH_EDGE), block)
 	_add_wall(Rect2(WEST_EDGE, PLAY_SOUTH, MAP_SIZE.x - WEST_EDGE, SOUTH_EDGE - PLAY_SOUTH), block)
 	var y := NORTH_EDGE + 36.0
 	while y < SOUTH_EDGE - 20.0:
@@ -965,9 +979,15 @@ func _add_edge_forest() -> void:
 	var x := WEST_EDGE + 36.0
 	while x < MAP_SIZE.x - 20.0:
 		_add_forest_tree(Vector2(x, NORTH_EDGE + 46.0), 0 if int(x) % 3 != 0 else 1)
-		_add_forest_tree(Vector2(x + 24.0, NORTH_EDGE + 92.0), 1 if int(x) % 2 == 0 else 0)
-		_add_forest_tree(Vector2(x, NORTH_EDGE + 142.0), 0 if int(x) % 2 == 0 else 1)
-		_add_forest_tree(Vector2(x + 24.0, NORTH_EDGE + 196.0), 1 if int(x) % 3 != 0 else 0)
+		var spot_north_2 := Vector2(x + 24.0, NORTH_EDGE + 92.0)
+		if not maze.has_point(spot_north_2):
+			_add_forest_tree(spot_north_2, 1 if int(x) % 2 == 0 else 0)
+		var spot_north_3 := Vector2(x, NORTH_EDGE + 142.0)
+		if not maze.has_point(spot_north_3):
+			_add_forest_tree(spot_north_3, 0 if int(x) % 2 == 0 else 1)
+		var spot_north_4 := Vector2(x + 24.0, NORTH_EDGE + 196.0)
+		if not maze.has_point(spot_north_4):
+			_add_forest_tree(spot_north_4, 1 if int(x) % 3 != 0 else 0)
 		_add_forest_tree(Vector2(x, PLAY_SOUTH + 42.0), 1 if int(x) % 3 != 0 else 0)
 		_add_forest_tree(Vector2(x + 24.0, PLAY_SOUTH + 96.0), 0 if int(x) % 2 == 0 else 1)
 		_add_forest_tree(Vector2(x, PLAY_SOUTH + 146.0), 1 if int(x) % 2 == 0 else 0)
@@ -1060,6 +1080,21 @@ func _add_keeper(origin: Vector2, role: String) -> void:
 	npc.set_script(load("res://scripts/npc_look.gd"))
 	npc.set("role", role)
 	add_child(npc)
+
+
+func _add_quest_giver(at: Vector2) -> void:
+	var giver := Area2D.new()
+	giver.name = "QuestGiver"
+	giver.position = at
+	giver.collision_layer = 0
+	giver.collision_mask = 1
+	var shape_node := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(44, 36)
+	shape_node.shape = shape
+	giver.add_child(shape_node)
+	giver.set_script(load("res://scripts/quest_giver.gd"))
+	add_child(giver)
 
 
 func _add_patch(area: Rect2, color: Color) -> void:

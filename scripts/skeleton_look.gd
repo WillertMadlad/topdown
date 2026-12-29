@@ -63,6 +63,7 @@ func _paint() -> Image:
 		_rect(image, 28, 14, 2, 12, STEEL)
 		_rect(image, 27, 24, 4, 2, RUST)
 		_rect(image, 13, 15, 14, 2, RUST)
+		_rect(image, 8, 16, 4, 8, STEEL)
 	elif tier == 3:
 		_rect(image, 13, 4, 14, 3, STEEL)
 		_rect(image, 14, 15, 12, 8, STEEL)
