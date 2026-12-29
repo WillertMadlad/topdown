@@ -65,12 +65,13 @@ func _add_roads() -> void:
 	_add_road(Rect2(40, 500, 880, 56))
 	_add_road(Rect2(640, 186, 48, 370))
 	_add_road(Rect2(226, 254, 84, 56))
-	_add_road(Rect2(160, 240, 56, 288))
+	_add_road(Rect2(40, 190, 460, 56))
+	_add_road(Rect2(160, 190, 56, 366))
 	_add_road(Rect2(40, 500, 880, 56))
 	_add_road(Rect2(640, 186, 48, 370))
 	_add_road(Rect2(226, 254, 84, 56))
-	_add_road(Rect2(300, 154, 332, 56))
-	_add_road(Rect2(400, 80, 80, 70))
+	_add_road(Rect2(300, 104, 332, 56))
+	_add_road(Rect2(400, 30, 80, 70))
 
 
 func _add_road(area: Rect2) -> void:
@@ -595,12 +596,12 @@ func _add_house() -> void:
 
 
 func _add_meadow() -> void:
-	_add_patch(Rect2(40, 80, 220, 90), Color(0.2, 0.46, 0.24))
+	_add_patch(Rect2(40, 30, 220, 90), Color(0.2, 0.46, 0.24))
 	_add_patch(Rect2(300, 40, 180, 70), Color(0.18, 0.42, 0.22))
 	_add_patch(Rect2(40, 360, 160, 80), Color(0.22, 0.48, 0.26))
 	_add_patch(Rect2(760, 360, 150, 90), Color(0.2, 0.45, 0.24))
 	_add_pond(Vector2(300, 590))
-	for spot in [Vector2(340, 180), Vector2(860, 140), Vector2(740, 560), Vector2(80, 580), Vector2(480, 90)]:
+	for spot in [Vector2(860, 140), Vector2(740, 560), Vector2(80, 580), Vector2(480, 40)]:
 		_add_tree(spot)
 	for flower in [Vector2(280, 200), Vector2(250, 560), Vector2(520, 580), Vector2(430, 580), Vector2(720, 570)]:
 		_add_flower(flower)
@@ -729,31 +730,31 @@ func _add_blacksmith() -> void:
 
 
 func _add_inn() -> void:
-	var bounds := Rect2(40, 80, 332, 160)
+	var bounds := Rect2(40, 30, 332, 160)
 	var wall := Color(0.50, 0.34, 0.28)
-	_add_planks(Rect2(58, 98, 296, 124))
+	_add_planks(Rect2(58, 48, 296, 124))
 	_add_wall(Rect2(bounds.position.x, bounds.position.y, bounds.size.x, 18), wall)
-	_add_wall(Rect2(bounds.position.x, 98, 18, 124), wall)
-	_add_wall(Rect2(bounds.position.x + bounds.size.x - 18, 98, 18, 124), wall)
-	_add_wall(Rect2(bounds.position.x, 222, 128, 18), wall)
-	_add_wall(Rect2(216, 222, 148, 18), wall)
-	_add_wall(Rect2(76, 136, 190, 14), Color(0.38, 0.22, 0.14))
-	_add_window(Vector2(158, 80))
-	_add_patch(Rect2(64, 106, 10, 20), Color(0.72, 0.55, 0.22))
-	_add_patch(Rect2(78, 104, 10, 22), Color(0.28, 0.46, 0.62))
-	_add_patch(Rect2(92, 106, 10, 20), Color(0.62, 0.22, 0.20))
-	_add_patch(Rect2(106, 104, 10, 22), Color(0.36, 0.58, 0.32))
-	_add_patch(Rect2(98, 172, 48, 20), Color(0.42, 0.26, 0.16))
-	_add_patch(Rect2(162, 172, 48, 20), Color(0.42, 0.26, 0.16))
-	_add_stairs_mark(Vector2(86, 196), "Down")
-	_add_stairs_mark(Vector2(298, 196), "Up")
-	_add_keeper(Vector2(138, 112), "inn")
-	_add_stairs(Vector2(86, 196), Vector2(210, 2260))
-	_add_stairs(Vector2(298, 196), Vector2(200, 2688))
-	_add_signpost(Vector2(228, 222), "INN")
+	_add_wall(Rect2(bounds.position.x, 48, 18, 124), wall)
+	_add_wall(Rect2(bounds.position.x + bounds.size.x - 18, 48, 18, 124), wall)
+	_add_wall(Rect2(bounds.position.x, 172, 128, 18), wall)
+	_add_wall(Rect2(216, 172, 148, 18), wall)
+	_add_wall(Rect2(76, 86, 190, 14), Color(0.38, 0.22, 0.14))
+	_add_window(Vector2(158, 30))
+	_add_patch(Rect2(64, 56, 10, 20), Color(0.72, 0.55, 0.22))
+	_add_patch(Rect2(78, 54, 10, 22), Color(0.28, 0.46, 0.62))
+	_add_patch(Rect2(92, 56, 10, 20), Color(0.62, 0.22, 0.20))
+	_add_patch(Rect2(106, 54, 10, 22), Color(0.36, 0.58, 0.32))
+	_add_patch(Rect2(98, 122, 48, 20), Color(0.42, 0.26, 0.16))
+	_add_patch(Rect2(162, 122, 48, 20), Color(0.42, 0.26, 0.16))
+	_add_stairs_mark(Vector2(86, 146), "Down")
+	_add_stairs_mark(Vector2(298, 146), "Up")
+	_add_keeper(Vector2(138, 62), "inn")
+	_add_stairs(Vector2(86, 146), Vector2(210, 2210))
+	_add_stairs(Vector2(298, 146), Vector2(200, 2638))
+	_add_signpost(Vector2(228, 172), "INN")
 	var inn := Area2D.new()
 	inn.name = "Inn"
-	inn.position = Vector2(198, 172)
+	inn.position = Vector2(198, 122)
 	inn.collision_layer = 0
 	inn.collision_mask = 1
 	var shape_node := CollisionShape2D.new()
@@ -779,7 +780,7 @@ func _add_inn_basement() -> void:
 	_add_patch(Rect2(300, 2260, 70, 28), Color(0.40, 0.28, 0.16))
 	_add_patch(Rect2(150, 2300, 36, 22), Color(0.46, 0.34, 0.20))
 	_add_stairs_mark(Vector2(160, 2320), "Up")
-	_add_stairs(Vector2(160, 2320), Vector2(390, 448))
+	_add_stairs(Vector2(160, 2320), Vector2(390, 398))
 	var sign := Label.new()
 	sign.text = "BASEMENT"
 	sign.position = Vector2(230, 2408)
@@ -800,7 +801,7 @@ func _add_inn_upstairs() -> void:
 	for room_index in range(3):
 		_add_inn_room(room_index)
 	_add_stairs_mark(Vector2(150, 2720), "Down")
-	_add_stairs(Vector2(150, 2720), Vector2(520, 448))
+	_add_stairs(Vector2(150, 2720), Vector2(520, 398))
 	var sign := Label.new()
 	sign.text = "ROOMS"
 	sign.position = Vector2(360, 2818)
