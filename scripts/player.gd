@@ -22,6 +22,10 @@ var mastery_level := 1
 var mastery_experience := 0
 var armor_level := 1
 var armor_experience := 0
+var mining_level := 1
+var mining_experience := 0
+var blacksmith_level := 1
+var blacksmith_experience := 0
 var health := 0
 var defending := false
 var in_combat := false
@@ -100,15 +104,23 @@ func mitigation_for(defence: int) -> int:
 func gear_bonus(stat_name: String) -> int:
 	var total := 0
 	for slot in equipped.keys():
-		var item := Items.get_item(str(equipped[slot]))
+		var item_str := str(equipped[slot])
+		if item_str == "":
+			continue
+		var item := Items.get_item(Items.base_id(item_str))
 		if item.is_empty():
 			continue
-		total += int(item.get("bonuses", {}).get(stat_name, 0))
+		var bonuses := Items.item_bonuses(item_str)
+		total += int(bonuses.get(stat_name, 0))
 	return total
 
 
 func sync_weapon_grip() -> void:
-	var item := Items.get_item(str(equipped.get("weapon", "")))
+	var item_str := str(equipped.get("weapon", ""))
+	if item_str == "":
+		two_handed = false
+		return
+	var item := Items.get_item(Items.base_id(item_str))
 	two_handed = not item.is_empty() and int(item.get("hands", 1)) == 2
 
 
@@ -120,7 +132,7 @@ func try_buy(item_id: String) -> String:
 	if coins < price:
 		return "You need %d coins." % price
 	coins -= price
-	bag.append(item_id)
+	bag.append(Items.make_item_string(item_id, 50))
 	return "Bought %s." % item.get("name", item_id)
 
 
@@ -158,7 +170,8 @@ func try_buy_inn_meal() -> String:
 
 
 func try_sell(item_id: String) -> String:
-	if not _take_from_bag(item_id):
+	var parsed := Items.parse_item_string(item_id)
+	if not Items.take_from_bag(bag, str(parsed.id)):
 		return "That is not in your bag."
 	var price := Items.sell_price(item_id)
 	coins += price
@@ -166,7 +179,8 @@ func try_sell(item_id: String) -> String:
 
 
 func equip_from_bag(item_id: String) -> String:
-	var item := Items.get_item(item_id)
+	var parsed := Items.parse_item_string(item_id)
+	var item := Items.get_item(parsed.id)
 	if item.is_empty():
 		return "That item is missing."
 	var slot := str(item.get("slot", ""))
@@ -174,7 +188,7 @@ func equip_from_bag(item_id: String) -> String:
 		return "That cannot be equipped."
 	if slot == "shield" and weapon_hands() == 2:
 		return "A two-handed weapon blocks the shield."
-	if not _take_from_bag(item_id):
+	if not Items.take_from_bag(bag, item_id):
 		return "That is not in your bag."
 	var previous := str(equipped.get(slot, ""))
 	if previous != "":
@@ -188,7 +202,7 @@ func equip_from_bag(item_id: String) -> String:
 	sync_weapon_grip()
 	health = mini(health, max_health())
 	refresh_look()
-	return "Equipped %s." % item.get("name", item_id)
+	return "Equipped %s." % item.get("name", parsed.id)
 
 
 func unequip_slot(slot: String) -> String:
@@ -204,11 +218,7 @@ func unequip_slot(slot: String) -> String:
 
 
 func item_count(wanted: String) -> int:
-	var count := 0
-	for item_id in bag:
-		if str(item_id) == wanted:
-			count += 1
-	return count
+	return Items.item_count(bag, wanted)
 
 
 func bandage_count() -> int:
@@ -219,7 +229,7 @@ func claim_hunt() -> String:
 	if item_count("goblin_ear") < 3:
 		return "You need 3 goblin ears. You have %d." % item_count("goblin_ear")
 	for _ear in range(3):
-		_take_from_bag("goblin_ear")
+		Items.take_from_bag(bag, "goblin_ear")
 	coins += 80
 	hunt_turnins += 1
 	var text := "Turned in 3 goblin ears for 80 coins."
@@ -247,7 +257,7 @@ func claim_relic() -> String:
 		return "No relic quest is active. Talk to Seraphine at the guild."
 	if item_count("relic") < 1:
 		return "You need the Sealed Relic. You have none."
-	_take_from_bag("relic")
+	Items.take_from_bag(bag, "relic")
 	coins += 120
 	relic_turnins += 1
 	quests["relic"] = "turned_in"
@@ -281,11 +291,12 @@ func in_dungeon() -> bool:
 
 
 func use_from_bag(item_id: String) -> String:
-	var item := Items.get_item(item_id)
+	var parsed := Items.parse_item_string(item_id)
+	var item := Items.get_item(parsed.id)
 	if str(item.get("use", "")) == "dungeon_exit":
 		if not in_dungeon():
 			return "The dungeon exit only works inside the dungeon."
-		if not _take_from_bag(item_id):
+		if not Items.take_from_bag(bag, item_id):
 			return "That is not in your bag."
 		global_position = Vector2(-900, 560)
 		return "The dungeon exit takes you outside."
@@ -300,7 +311,7 @@ func use_from_bag(item_id: String) -> String:
 		return "Your magic is already full."
 	if slot != "" and heal_active(slot):
 		return _heal_busy_text(slot)
-	if not _take_from_bag(item_id):
+	if not Items.take_from_bag(bag, item_id):
 		return "That is not in your bag."
 	var minutes := int(item.get("heal_minutes", 0))
 	if slot == "" or minutes <= 0:
@@ -318,7 +329,7 @@ func use_from_bag(item_id: String) -> String:
 		"restored_health": 0,
 		"restored_magic": 0,
 	}
-	return "%s will restore over %s." % [item.get("name", item_id), _duration_text(minutes)]
+	return "%s will restore over %s." % [item.get("name", parsed.id), _duration_text(minutes)]
 
 
 func room_is_rented(room_index: int) -> bool:
@@ -358,18 +369,13 @@ func collect_spoils() -> Dictionary:
 
 
 func weapon_hands() -> int:
-	var item := Items.get_item(str(equipped.get("weapon", "")))
+	var item_str := str(equipped.get("weapon", ""))
+	if item_str == "":
+		return 1
+	var item := Items.get_item(Items.base_id(item_str))
 	if item.is_empty():
 		return 1
 	return int(item.get("hands", 1))
-
-
-func _take_from_bag(item_id: String) -> bool:
-	var index := bag.find(item_id)
-	if index < 0:
-		return false
-	bag.remove_at(index)
-	return true
 
 
 func clock_text() -> String:
@@ -545,6 +551,18 @@ func armor_text() -> String:
 	return "%d / %d" % [armor_experience, exp_for_level(armor_level)]
 
 
+func mining_text() -> String:
+	if mining_level >= MAX_LEVEL:
+		return "Max level"
+	return "%d / %d" % [mining_experience, exp_for_level(mining_level)]
+
+
+func blacksmith_text() -> String:
+	if blacksmith_level >= MAX_LEVEL:
+		return "Max level"
+	return "%d / %d" % [blacksmith_experience, exp_for_level(blacksmith_level)]
+
+
 func monster_experience(monster_level: int) -> int:
 	var fight_level := maxi(monster_level, 1)
 	var base := 40 + fight_level * 10
@@ -567,11 +585,23 @@ func gain_armor_experience(amount: int) -> int:
 	return _gain_level_exp(amount, "armor")
 
 
+func gain_mining_experience(amount: int) -> int:
+	return _gain_level_exp(amount, "mining")
+
+
+func gain_blacksmith_experience(amount: int) -> int:
+	return _gain_level_exp(amount, "blacksmith")
+
+
 func _track_level(track: String) -> int:
 	if track == "sword":
 		return mastery_level
 	if track == "armor":
 		return armor_level
+	if track == "mining":
+		return mining_level
+	if track == "blacksmith":
+		return blacksmith_level
 	return level
 
 
@@ -580,6 +610,10 @@ func _track_exp(track: String) -> int:
 		return mastery_experience
 	if track == "armor":
 		return armor_experience
+	if track == "mining":
+		return mining_experience
+	if track == "blacksmith":
+		return blacksmith_experience
 	return experience
 
 
@@ -588,6 +622,10 @@ func _set_track_level(track: String, value: int) -> void:
 		mastery_level = value
 	elif track == "armor":
 		armor_level = value
+	elif track == "mining":
+		mining_level = value
+	elif track == "blacksmith":
+		blacksmith_level = value
 	else:
 		level = value
 
@@ -597,6 +635,10 @@ func _set_track_exp(track: String, value: int) -> void:
 		mastery_experience = value
 	elif track == "armor":
 		armor_experience = value
+	elif track == "mining":
+		mining_experience = value
+	elif track == "blacksmith":
+		blacksmith_experience = value
 	else:
 		experience = value
 

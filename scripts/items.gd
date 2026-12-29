@@ -81,6 +81,46 @@ const CATALOG := {
 		"bonuses": {"defence": 1},
 		"blurb": "+1 Defence",
 	},
+	"bone_helm": {
+		"name": "Bone Helm",
+		"slot": "helm",
+		"hands": 0,
+		"price": 0,
+		"bonuses": {"defence": 3},
+		"blurb": "+3 Defence",
+	},
+	"bone_shield": {
+		"name": "Bone Shield",
+		"slot": "shield",
+		"hands": 0,
+		"price": 0,
+		"bonuses": {"defence": 5},
+		"blurb": "+5 Defence",
+	},
+	"goblin_boots": {
+		"name": "Goblin Boots",
+		"slot": "boots",
+		"hands": 0,
+		"price": 0,
+		"bonuses": {"defence": 2},
+		"blurb": "+2 Defence",
+	},
+	"reinforced_sword": {
+		"name": "Reinforced Sword",
+		"slot": "weapon",
+		"hands": 1,
+		"price": 0,
+		"bonuses": {"strength": 6},
+		"blurb": "One-hand. +6 Strength",
+	},
+	"forged_greatsword": {
+		"name": "Forged Greatsword",
+		"slot": "weapon",
+		"hands": 2,
+		"price": 0,
+		"bonuses": {"strength": 8},
+		"blurb": "Two-hand. +8 Strength",
+	},
 	"bandit_knife": {
 		"name": "Bandit Knife",
 		"slot": "weapon",
@@ -120,6 +160,14 @@ const CATALOG := {
 		"price": 8,
 		"bonuses": {},
 		"blurb": "A bone left by a skeleton.",
+	},
+	"iron_ore": {
+		"name": "Iron Ore",
+		"slot": "",
+		"hands": 0,
+		"price": 12,
+		"bonuses": {},
+		"blurb": "Raw iron from the dungeon.",
 	},
 	"relic": {
 		"name": "Sealed Relic",
@@ -215,6 +263,67 @@ const SHOP_IDS := [
 
 const DROP_IDS := ["bandage", "bandage", "bandit_knife", "torn_cloak"]
 
+const RECIPES := {
+	"bone_helm": {
+		"base_item": "leather_helm",
+		"result": "bone_helm",
+		"cost": 15,
+		"materials": {"bone": 3},
+		"stat": "defence",
+		"base_value": 3,
+	},
+	"bone_shield": {
+		"base_item": "round_shield",
+		"result": "bone_shield",
+		"cost": 25,
+		"materials": {"bone": 5},
+		"stat": "defence",
+		"base_value": 5,
+	},
+	"goblin_boots": {
+		"base_item": "leather_boots",
+		"result": "goblin_boots",
+		"cost": 10,
+		"materials": {"goblin_ear": 3},
+		"stat": "defence",
+		"base_value": 2,
+	},
+	"reinforced_sword": {
+		"base_item": "iron_sword",
+		"result": "reinforced_sword",
+		"cost": 40,
+		"materials": {"iron_ore": 3, "bone": 2},
+		"stat": "strength",
+		"base_value": 6,
+	},
+	"forged_greatsword": {
+		"base_item": "greatsword",
+		"result": "forged_greatsword",
+		"cost": 60,
+		"materials": {"iron_ore": 5},
+		"stat": "strength",
+		"base_value": 8,
+	},
+}
+
+const QUALITY_BONUS_TABLE := {
+	"tier_0_name": "Broken",
+	"tier_1_name": "Common",
+	"tier_2_name": "Uncommon",
+	"tier_3_name": "Rare",
+	"tier_4_name": "Epic",
+	"tier_5_name": "Legendary",
+	"threshold_1": 20,
+	"threshold_2": 40,
+	"threshold_3": 70,
+	"threshold_4": 90,
+	"bonus_0": -2,
+	"bonus_1": 0,
+	"bonus_2": 1,
+	"bonus_3": 2,
+	"bonus_4": 3,
+}
+
 
 static func get_item(item_id: String) -> Dictionary:
 	if not CATALOG.has(item_id):
@@ -239,11 +348,37 @@ static func random_drop() -> String:
 	return DROP_IDS[randi() % DROP_IDS.size()]
 
 
+static func base_id(item_string: String) -> String:
+	var parts := item_string.split("#")
+	if parts.size() > 1:
+		return str(parts[0])
+	return str(item_string)
+
+
+static func quality(item_string: String) -> int:
+	var parts := item_string.split("#")
+	if parts.size() > 1:
+		return int(parts[1])
+	return 50
+
+
+static func make_item_string(base_id: String, quality: int) -> String:
+	if quality < 0:
+		quality = 0
+	if quality > 100:
+		quality = 100
+	return "%s#%d" % [base_id, quality]
+
+
+static func parse_item_string(item_string: String) -> Dictionary:
+	return {"id": base_id(item_string), "quality": quality(item_string)}
+
+
 static func stack_bag(bag: Array) -> Array:
 	var counts := {}
 	var order: Array[String] = []
 	for raw_id in bag:
-		var item_id := str(raw_id)
+		var item_id := base_id(str(raw_id))
 		if not counts.has(item_id):
 			order.append(item_id)
 		counts[item_id] = int(counts.get(item_id, 0)) + 1
@@ -251,3 +386,81 @@ static func stack_bag(bag: Array) -> Array:
 	for item_id in order:
 		rows.append({"id": item_id, "count": int(counts[item_id])})
 	return rows
+
+
+static func take_oldest_from_bag(bag: Array, item_id: String, count: int = 1) -> Array:
+	var taken: Array = []
+	var target := base_id(item_id)
+	var i := 0
+	while i < bag.size() and taken.size() < count:
+		if base_id(str(bag[i])) == target:
+			taken.append(bag.remove_at(i))
+		else:
+			i += 1
+	return taken
+
+
+static func is_equipped(player: Object, item_string: String) -> bool:
+	var target_base := base_id(str(item_string))
+	for slot in player.equipped.keys():
+		if base_id(str(player.equipped.get(slot, ""))) == target_base:
+			return true
+	return false
+
+
+static func has_item(bag: Array, item_id: String) -> bool:
+	for raw_id in bag:
+		if base_id(str(raw_id)) == item_id:
+			return true
+	return false
+
+
+static func item_count(bag: Array, item_id: String) -> int:
+	var count := 0
+	for raw_id in bag:
+		if base_id(str(raw_id)) == item_id:
+			count += 1
+	return count
+
+
+static func take_from_bag(bag: Array, item_id: String, count: int = 1) -> int:
+	var taken := 0
+	var target := base_id(item_id)
+	var i := 0
+	while i < bag.size() and taken < count:
+		if base_id(str(bag[i])) == target:
+			bag.remove_at(i)
+			taken += 1
+		else:
+			i += 1
+	return taken
+
+
+static func item_bonuses(item_string: String) -> Dictionary:
+	var parsed := parse_item_string(str(item_string))
+	var item := get_item(parsed.id)
+	if item.is_empty():
+		return {}
+	var bonuses: Dictionary = item.get("bonuses", {}).duplicate()
+	var stat := str(item.get("slot", ""))
+	if stat == "weapon":
+		stat = "strength"
+	elif stat in ["shield", "helm", "body", "legs", "gloves", "boots"]:
+		stat = "defence"
+	if stat != "" and bonuses.has(stat):
+		var quality_bonus := quality_bonus_for(parsed.quality)
+		bonuses[stat] = int(bonuses[stat]) + quality_bonus
+	return bonuses
+
+
+static func quality_bonus_for(quality: int) -> int:
+	var q := QUALITY_BONUS_TABLE
+	if quality < q.threshold_1:
+		return q.bonus_0
+	if quality < q.threshold_2:
+		return q.bonus_1
+	if quality < q.threshold_3:
+		return q.bonus_2
+	if quality < q.threshold_4:
+		return q.bonus_3
+	return q.bonus_4

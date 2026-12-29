@@ -25,6 +25,12 @@ var mastery_bar: ProgressBar
 var armor_level_label: Label
 var armor_detail: Label
 var armor_bar: ProgressBar
+var mining_level_label: Label
+var mining_detail: Label
+var mining_bar: ProgressBar
+var blacksmith_level_label: Label
+var blacksmith_detail: Label
+var blacksmith_bar: ProgressBar
 var character_page: VBoxContainer
 var equipment_page: VBoxContainer
 var bag_page: VBoxContainer
@@ -56,7 +62,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key.pressed or key.echo:
 		return
 
-	if _combat_active() or _game_menu_open() or _bed_open():
+	if _combat_active() or _game_menu_open() or _any_menu_open():
 		return
 
 	if key.keycode == KEY_TAB:
@@ -77,7 +83,7 @@ func _game_menu_open() -> bool:
 	return game_menu != null and game_menu.open
 
 
-func _bed_open() -> bool:
+func _any_menu_open() -> bool:
 	var bed := get_parent().get_node_or_null("Bed")
 	if bed != null and bed.choosing:
 		return true
@@ -88,7 +94,12 @@ func _bed_open() -> bool:
 	if inn != null and inn.choosing:
 		return true
 	var guild := get_parent().get_node_or_null("Guild")
-	return guild != null and guild.choosing
+	if guild != null and guild.choosing:
+		return true
+	var smith := get_parent().get_node_or_null("Blacksmith")
+	if smith != null and smith.choosing:
+		return true
+	return false
 
 
 func _set_open(show_menu: bool) -> void:
@@ -125,6 +136,14 @@ func _refresh() -> void:
 	armor_detail.text = "Passive. +%d Defence. A hit you take grants 1 exp." % player.armor_level
 	armor_detail.text += "  %s" % player.armor_text()
 	_set_bar(armor_bar, player.armor_experience, player.exp_for_level(player.armor_level))
+	mining_level_label.text = "Level %d" % player.mining_level
+	mining_detail.text = "Passive. Mining minigame target zone widens. Mining grants exp."
+	mining_detail.text += "  %s" % player.mining_text()
+	_set_bar(mining_bar, player.mining_experience, player.exp_for_level(player.mining_level))
+	blacksmith_level_label.text = "Level %d" % player.blacksmith_level
+	blacksmith_detail.text = "Passive. Smithing minigame timing window widens. Smithing grants exp."
+	blacksmith_detail.text += "  %s" % player.blacksmith_text()
+	_set_bar(blacksmith_bar, player.blacksmith_experience, player.exp_for_level(player.blacksmith_level))
 	_refresh_equipment()
 	_refresh_bag()
 
@@ -226,6 +245,18 @@ func _build_menu() -> void:
 		Color(0.62, 0.74, 0.86),
 		false,
 		"armor"
+	))
+	character_page.add_child(_skill_block(
+		"Mining",
+		Color(0.93, 0.78, 0.35),
+		false,
+		"mining"
+	))
+	character_page.add_child(_skill_block(
+		"Blacksmithing",
+		Color(0.85, 0.45, 0.25),
+		false,
+		"blacksmith"
 	))
 	box.add_child(character_page)
 
@@ -531,10 +562,15 @@ func _skill_block(skill_name: String, color: Color, active: bool, slot: String =
 		var skill_bar: ProgressBar = meter.bar
 		meter.bar.get_parent().remove_child(meter.bar)
 		block.add_child(skill_bar)
-		meter.block.free()
 		if slot == "armor":
 			armor_level_label = level_label
 			armor_bar = skill_bar
+		elif slot == "mining":
+			mining_level_label = level_label
+			mining_bar = skill_bar
+		elif slot == "blacksmith":
+			blacksmith_level_label = level_label
+			blacksmith_bar = skill_bar
 		else:
 			mastery_level_label = level_label
 			mastery_bar = skill_bar
@@ -547,6 +583,10 @@ func _skill_block(skill_name: String, color: Color, active: bool, slot: String =
 		strike_detail = detail
 	elif slot == "armor":
 		armor_detail = detail
+	elif slot == "mining":
+		mining_detail = detail
+	elif slot == "blacksmith":
+		blacksmith_detail = detail
 	else:
 		mastery_detail = detail
 	return block

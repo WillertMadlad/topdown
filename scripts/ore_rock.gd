@@ -1,0 +1,161 @@
+extends Area2D
+
+@export var respawn_hours := 24
+@export var drop_id := "iron_ore"
+
+var player_near := false
+var depleted := false
+var respawn_at := -1
+var home := Vector2.ZERO
+var body_shape: CircleShape2D
+
+
+func _ready() -> void:
+	home = global_position
+	body_shape = CircleShape2D.new()
+	body_shape.radius = 14.0
+	body_entered.connect(_on_body_entered)
+	body_exited.connect(_on_body_exited)
+
+
+func _physics_process(delta: float) -> void:
+	_try_respawn()
+
+
+func _try_respawn() -> void:
+	if not depleted or respawn_at < 0:
+		return
+	var player := get_parent().get_node_or_null("Player")
+	if player == null or int(player.world_minutes()) < respawn_at:
+		return
+	depleted = false
+	respawn_at = -1
+	visible = true
+	var shape_node := get_node_or_null("CollisionShape2D")
+	if shape_node:
+		shape_node.disabled = false
+
+
+func respawn_state() -> Dictionary:
+	return {
+		"depleted": depleted,
+		"respawn_at": respawn_at,
+	}
+
+
+func apply_respawn_state(state: Dictionary) -> void:
+	respawn_at = int(state.get("respawn_at", -1))
+	if not bool(state.get("depleted", false)):
+		return
+	var player := get_parent().get_node_or_null("Player")
+	if player != null and respawn_at >= 0 and int(player.world_minutes()) >= respawn_at:
+		respawn_at = -1
+		return
+	depleted = true
+	visible = false
+	var shape_node := get_node_or_null("CollisionShape2D")
+	if shape_node:
+		shape_node.disabled = true
+
+
+func _on_body_entered(body: Node) -> void:
+	if body == null or body.name != "Player":
+		return
+	player_near = true
+	var player := body
+	var hint := get_parent().get_node_or_null("OreHint")
+	if hint:
+		hint.visible = true
+		hint.text = "E  Mine"
+		hint.position = global_position + Vector2(0, -40)
+
+
+func _on_body_exited(body: Node) -> void:
+	if body == null or body.name != "Player":
+		return
+	player_near = false
+	var hint := get_parent().get_node_or_null("OreHint")
+	if hint:
+		hint.visible = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventKey:
+		return
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return
+	if not player_near:
+		return
+	if key.keycode == KEY_E:
+		if depleted:
+			return
+		var player := get_parent().get_node("Player")
+		var combat := get_parent().get_node_or_null("Combat")
+		if combat != null and combat.fighting:
+			return
+		var menu := get_parent().get_node_or_null("GameMenu")
+		if menu != null and menu.open:
+			return
+		var stats := get_parent().get_node_or_null("PlayerMenu")
+		if stats != null and stats.is_open:
+			return
+		var bed := get_parent().get_node_or_null("Bed")
+		if bed != null and bed.choosing:
+			return
+		var inn := get_parent().get_node_or_null("Inn")
+		if inn != null and inn.choosing:
+			return
+		var guild := get_parent().get_node_or_null("Guild")
+		if guild != null and guild.choosing:
+			return
+		var vendor := get_parent().get_node_or_null("DungeonVendor")
+		if vendor != null and vendor.choosing:
+			return
+		var shop := get_parent().get_node_or_null("Shop")
+		if shop != null and shop.choosing:
+			return
+		var smith := get_parent().get_node_or_null("Blacksmith")
+		if smith != null and smith.choosing:
+			return
+		var hint := get_parent().get_node_or_null("OreHint")
+		if hint:
+			hint.visible = false
+		_mine(player)
+		get_viewport().set_input_as_handled()
+
+
+func _mine(player: Node) -> void:
+	depleted = true
+	visible = false
+	var shape_node := get_node_or_null("CollisionShape2D")
+	if shape_node:
+		shape_node.disabled = true
+	respawn_at = int(player.world_minutes()) + respawn_hours * 60
+	var mining_game := preload("res://scripts/mining_minigame.gd").instantiate()
+	add_child(mining_game)
+	mining_game.finished.connect(func(score: int) -> void:
+		if score >= 0:
+			var mining_exp_gain := maxi(1, int(round(float(score) * 0.5)))
+			var levels_gained := player.gain_mining_experience(mining_exp_gain)
+			if levels_gained > 0:
+				var log := get_parent().get_node_or_null("Combat")
+				if log and log.has_method("_log"):
+					log._log("Mining level up to %d!" % player.mining_level)
+			var ore_quality := 50
+			var mining_skill_score := min(int(player.mining_level) * 5, 100)
+			ore_quality = int(round(0.7 * score + 0.3 * mining_skill_score))
+			ore_quality = clampi(ore_quality, 0, 100)
+			var ore_string := preload("res://scripts/items.gd").make_item_string(drop_id, ore_quality)
+			player.bag.append(ore_string)
+			var item := preload("res://scripts/items.gd").get_item(drop_id)
+			var log := get_parent().get_node_or_null("Combat")
+			if log and log.has_method("_log"):
+				log._log("Mined %s." % item.get("name", drop_id))
+		else:
+			var log := get_parent().get_node_or_null("Combat")
+			if log and log.has_method("_log"):
+				log._log("Mining cancelled.")
+		mining_game.queue_free()
+	)
+	mining_game.start(global_position, drop_id, int(player.mining_level))

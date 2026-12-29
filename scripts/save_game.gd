@@ -55,6 +55,10 @@ static func save_player(player: Node, slot: int) -> bool:
 		"mastery_experience": player.mastery_experience,
 		"armor_level": player.armor_level,
 		"armor_experience": player.armor_experience,
+		"mining_level": player.mining_level,
+		"mining_experience": player.mining_experience,
+		"blacksmith_level": player.blacksmith_level,
+		"blacksmith_experience": player.blacksmith_experience,
 		"two_handed": player.two_handed,
 		"day": player.day,
 		"minute_of_day": player.minute_of_day,
@@ -70,6 +74,7 @@ static func save_player(player: Node, slot: int) -> bool:
 		"bag": player.bag,
 		"equipped": player.equipped,
 		"enemies": _enemy_states(player),
+		"ore_rocks": _ore_rock_states(player),
 	}
 	var file := FileAccess.open(slot_path(slot), FileAccess.WRITE)
 	if file == null:
@@ -92,6 +97,10 @@ static func apply_slot(player: Node, slot: int) -> bool:
 	player.mastery_experience = int(data.get("mastery_experience", player.mastery_experience))
 	player.armor_level = int(data.get("armor_level", player.armor_level))
 	player.armor_experience = int(data.get("armor_experience", player.armor_experience))
+	player.mining_level = int(data.get("mining_level", 1))
+	player.mining_experience = int(data.get("mining_experience", 0))
+	player.blacksmith_level = int(data.get("blacksmith_level", 1))
+	player.blacksmith_experience = int(data.get("blacksmith_experience", 0))
 	player.day = int(data.get("day", 1))
 	player.minute_of_day = int(data.get("minute_of_day", 8 * 60))
 	player.coins = int(data.get("coins", 0))
@@ -144,6 +153,16 @@ static func apply_enemies(world: Node, slot: int) -> void:
 		child.apply_respawn_state(states[str(child.name)])
 
 
+static func apply_ore_rocks(world: Node, slot: int) -> void:
+	var states = _read_slot(slot).get("ore_rocks", {})
+	if typeof(states) != TYPE_DICTIONARY:
+		return
+	for child in world.get_children():
+		if not states.has(str(child.name)) or not child.has_method("apply_respawn_state"):
+			continue
+		child.apply_respawn_state(states[str(child.name)])
+
+
 static func _enemy_states(player: Node) -> Dictionary:
 	var states := {}
 	var world := player.get_parent()
@@ -151,6 +170,18 @@ static func _enemy_states(player: Node) -> Dictionary:
 		return states
 	for child in world.get_children():
 		if not child.has_method("respawn_state") or int(child.respawn_hours) <= 0:
+			continue
+		states[str(child.name)] = child.respawn_state()
+	return states
+
+
+static func _ore_rock_states(player: Node) -> Dictionary:
+	var states := {}
+	var world := player.get_parent()
+	if world == null:
+		return states
+	for child in world.get_children():
+		if not child.has_method("respawn_state") or child.get_script().resource_path.get_file() != "res://scripts/ore_rock.gd":
 			continue
 		states[str(child.name)] = child.respawn_state()
 	return states

@@ -41,6 +41,7 @@ func _ready() -> void:
 	_add_house()
 	_add_bed()
 	_add_shop()
+	_add_blacksmith()
 	_add_inn()
 	_add_inn_basement()
 	_add_inn_upstairs()
@@ -53,6 +54,7 @@ func _ready() -> void:
 		Save.load_on_start = false
 		Save.apply_slot(get_node("Player"), Save.pending_slot)
 		Save.apply_enemies(self, Save.pending_slot)
+		Save.apply_ore_rocks(self, Save.pending_slot)
 		var chest := get_node_or_null("TreasureChest")
 		if chest != null and chest.has_method("refresh"):
 			chest.refresh()
@@ -62,6 +64,9 @@ func _ready() -> void:
 func _add_roads() -> void:
 	_add_road(Rect2(40, 500, 880, 56))
 	_add_road(Rect2(640, 186, 48, 370))
+	_add_road(Rect2(226, 254, 84, 56))
+	_add_road(Rect2(300, 154, 332, 56))
+	_add_road(Rect2(400, 80, 80, 70))
 
 
 func _add_road(area: Rect2) -> void:
@@ -274,6 +279,24 @@ func _add_dungeon_basement() -> void:
 	_add_stairs_mark(stairs_at, "Up")
 	_add_stairs(stairs_at, _maze_exit_at())
 	_add_treasure_chest(_maze_cell(origin, cell, wall, 1, 16))
+	# Add 5 ore rocks in the first basement
+	var ore_positions := [
+		Vector2(1, 5), Vector2(4, 10), Vector2(7, 3), Vector2(2, 15), Vector2(9, 8)
+	]
+	for ore_pos in ore_positions:
+		var ore_rock := Area2D.new()
+		ore_rock.name = "OreRock%d" % (ore_positions.find(ore_pos) + 1)
+		ore_rock.position = _maze_cell(origin, cell, wall, int(ore_pos.x), int(ore_pos.y))
+		ore_rock.collision_layer = 0
+		ore_rock.collision_mask = 1
+		var ore_shape := CollisionShape2D.new()
+		var ore_circle := CircleShape2D.new()
+		ore_circle.radius = 14.0
+		ore_shape.shape = ore_circle
+		ore_rock.add_child(ore_shape)
+		ore_rock.set_script(load("res://scripts/ore_rock.gd"))
+		add_child(ore_rock)
+
 	for torch in [Vector2(0, 19), Vector2(3, 14), Vector2(7, 10), Vector2(2, 6), Vector2(8, 3), Vector2(5, 0)]:
 		var torch_at := _maze_cell(origin, cell, wall, int(torch.x), int(torch.y))
 		_add_patch(Rect2(torch_at.x - 4, torch_at.y - 4, 8, 8), Color(0.95, 0.62, 0.22))
@@ -554,7 +577,8 @@ func _add_house() -> void:
 	_add_wall(Rect2(bounds.position.x, 54, 18, 114), HOUSE_WALL)
 	_add_wall(Rect2(bounds.position.x + bounds.size.x - 18, 54, 18, 114), HOUSE_WALL)
 	_add_wall(Rect2(bounds.position.x, 168, 76, 18), HOUSE_WALL)
-	_add_wall(Rect2(688, 168, 76, 18), HOUSE_WALL)
+	_add_wall(Rect2(bounds.position.x + bounds.size.x - 76, 168, 76, 18), HOUSE_WALL)
+
 	_add_patch(Rect2(582, 54, 164, 4), HOUSE_TRIM)
 	_add_patch(Rect2(582, 54, 4, 114), HOUSE_TRIM)
 	_add_patch(Rect2(742, 54, 4, 114), HOUSE_TRIM)
@@ -668,32 +692,68 @@ func _add_shop() -> void:
 	add_child(shop)
 
 
+func _add_blacksmith() -> void:
+	var bounds := Rect2(250, 254, 220, 236)
+	_add_planks(Rect2(268, 272, 184, 200))
+	_add_wall(Rect2(bounds.position.x, bounds.position.y, bounds.size.x, 18), HOUSE_WALL)
+	_add_wall(Rect2(bounds.position.x, 272, 18, 200), HOUSE_WALL)
+	_add_wall(Rect2(bounds.position.x + bounds.size.x - 18, 272, 18, 200), HOUSE_WALL)
+	_add_wall(Rect2(bounds.position.x, 472, 82, 18), HOUSE_WALL)
+	_add_wall(Rect2(372, 472, 82, 18), HOUSE_WALL)
+	_add_wall(Rect2(274, 316, 172, 16), Color(0.42, 0.28, 0.18))
+	_add_patch(Rect2(268, 272, 184, 4), HOUSE_TRIM)
+	_add_patch(Rect2(268, 272, 4, 200), HOUSE_TRIM)
+	_add_patch(Rect2(448, 272, 4, 200), HOUSE_TRIM)
+	_add_window(Vector2(336, 254))
+	_add_shelf(Vector2(278, 278), true, 34)
+	_add_shelf(Vector2(414, 278), true, 34)
+	_add_shelf(Vector2(278, 348), true, 34)
+	_add_shelf(Vector2(414, 348), true, 34)
+	_add_rug(Rect2(310, 398, 80, 48))
+	_add_plant(Vector2(430, 428))
+	_add_patch(Rect2(274, 314, 172, 4), Color(0.62, 0.46, 0.28))
+	_add_keeper(Vector2(360, 300), "blacksmith")
+	_add_signpost(Vector2(422, 478), "SMITHY")
+	var smith := Area2D.new()
+	smith.name = "Blacksmith"
+	smith.position = Vector2(360, 400)
+	smith.collision_layer = 0
+	smith.collision_mask = 1
+	var shape_node := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(150, 90)
+	shape_node.shape = shape
+	smith.add_child(shape_node)
+	smith.set_script(load("res://scripts/blacksmith.gd"))
+	add_child(smith)
+
+
 func _add_inn() -> void:
-	var bounds := Rect2(292, 336, 332, 160)
+	var bounds := Rect2(40, 80, 332, 160)
 	var wall := Color(0.50, 0.34, 0.28)
-	_add_planks(Rect2(310, 354, 296, 124))
+	_add_planks(Rect2(58, 98, 296, 124))
 	_add_wall(Rect2(bounds.position.x, bounds.position.y, bounds.size.x, 18), wall)
-	_add_wall(Rect2(bounds.position.x, 354, 18, 124), wall)
-	_add_wall(Rect2(bounds.position.x + bounds.size.x - 18, 354, 18, 124), wall)
-	_add_wall(Rect2(bounds.position.x, 478, 128, 18), wall)
-	_add_wall(Rect2(476, 478, 148, 18), wall)
-	_add_wall(Rect2(318, 392, 190, 14), Color(0.38, 0.22, 0.14))
-	_add_window(Vector2(430, 336))
-	_add_patch(Rect2(326, 362, 10, 20), Color(0.72, 0.55, 0.22))
-	_add_patch(Rect2(340, 360, 10, 22), Color(0.28, 0.46, 0.62))
-	_add_patch(Rect2(354, 362, 10, 20), Color(0.62, 0.22, 0.20))
-	_add_patch(Rect2(368, 360, 10, 22), Color(0.36, 0.58, 0.32))
-	_add_patch(Rect2(360, 424, 48, 20), Color(0.42, 0.26, 0.16))
-	_add_patch(Rect2(424, 424, 48, 20), Color(0.42, 0.26, 0.16))
-	_add_stairs_mark(Vector2(348, 448), "Down")
-	_add_stairs_mark(Vector2(560, 448), "Up")
-	_add_keeper(Vector2(400, 368), "inn")
-	_add_stairs(Vector2(348, 448), Vector2(210, 2260))
-	_add_stairs(Vector2(560, 448), Vector2(200, 2688))
-	_add_signpost(Vector2(500, 478), "INN")
+	_add_wall(Rect2(bounds.position.x, 98, 18, 124), wall)
+	_add_wall(Rect2(bounds.position.x + bounds.size.x - 18, 98, 18, 124), wall)
+	_add_wall(Rect2(bounds.position.x, 222, 128, 18), wall)
+	_add_wall(Rect2(216, 222, 148, 18), wall)
+	_add_wall(Rect2(76, 136, 190, 14), Color(0.38, 0.22, 0.14))
+	_add_window(Vector2(158, 80))
+	_add_patch(Rect2(64, 106, 10, 20), Color(0.72, 0.55, 0.22))
+	_add_patch(Rect2(78, 104, 10, 22), Color(0.28, 0.46, 0.62))
+	_add_patch(Rect2(92, 106, 10, 20), Color(0.62, 0.22, 0.20))
+	_add_patch(Rect2(106, 104, 10, 22), Color(0.36, 0.58, 0.32))
+	_add_patch(Rect2(98, 172, 48, 20), Color(0.42, 0.26, 0.16))
+	_add_patch(Rect2(162, 172, 48, 20), Color(0.42, 0.26, 0.16))
+	_add_stairs_mark(Vector2(86, 196), "Down")
+	_add_stairs_mark(Vector2(298, 196), "Up")
+	_add_keeper(Vector2(138, 112), "inn")
+	_add_stairs(Vector2(86, 196), Vector2(210, 2260))
+	_add_stairs(Vector2(298, 196), Vector2(200, 2688))
+	_add_signpost(Vector2(228, 222), "INN")
 	var inn := Area2D.new()
 	inn.name = "Inn"
-	inn.position = Vector2(450, 430)
+	inn.position = Vector2(198, 172)
 	inn.collision_layer = 0
 	inn.collision_mask = 1
 	var shape_node := CollisionShape2D.new()
