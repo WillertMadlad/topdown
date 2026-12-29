@@ -628,8 +628,6 @@ func _add_flower(origin: Vector2) -> void:
 
 func _add_fence() -> void:
 	var wood := Color(0.55, 0.4, 0.24)
-	_add_wall(Rect2(520, 210, 110, 10), wood)
-	_add_wall(Rect2(700, 210, 90, 10), wood)
 	_add_wall(Rect2(520, 210, 10, 70), wood)
 	_add_wall(Rect2(780, 210, 10, 70), wood)
 
