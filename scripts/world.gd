@@ -580,6 +580,8 @@ func _add_house() -> void:
 	_add_wall(Rect2(bounds.position.x, bounds.position.y, bounds.size.x, 18), HOUSE_WALL)
 	_add_wall(Rect2(bounds.position.x, 54, 18, 114), HOUSE_WALL)
 	_add_wall(Rect2(bounds.position.x + bounds.size.x - 18, 54, 18, 114), HOUSE_WALL)
+	_add_wall(Rect2(bounds.position.x, 168, 76, 18), HOUSE_WALL)
+	_add_wall(Rect2(bounds.position.x + bounds.size.x - 76, 168, 76, 18), HOUSE_WALL)
 
 	_add_patch(Rect2(582, 54, 164, 4), HOUSE_TRIM)
 	_add_patch(Rect2(582, 54, 4, 114), HOUSE_TRIM)
