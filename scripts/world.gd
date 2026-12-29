@@ -49,6 +49,7 @@ func _ready() -> void:
 	_add_borders()
 	_add_edge_forest()
 	_add_hint()
+	_add_ore_hint()
 	var Save = preload("res://scripts/save_game.gd")
 	if Save.load_on_start:
 		Save.load_on_start = false
@@ -1207,3 +1208,13 @@ func _add_hint() -> void:
 	layer.layer = 8
 	layer.add_child(label)
 	add_child(layer)
+
+
+func _add_ore_hint() -> void:
+	var hint := Label.new()
+	hint.name = "OreHint"
+	hint.visible = false
+	hint.z_index = 20
+	hint.add_theme_font_size_override("font_size", 18)
+	hint.add_theme_color_override("font_color", Color.WHITE)
+	add_child(hint)

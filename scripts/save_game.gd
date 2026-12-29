@@ -181,7 +181,7 @@ static func _ore_rock_states(player: Node) -> Dictionary:
 	if world == null:
 		return states
 	for child in world.get_children():
-		if not child.has_method("respawn_state") or child.get_script().resource_path.get_file() != "res://scripts/ore_rock.gd":
+		if not child.has_method("respawn_state") or child.get_script().resource_path != "res://scripts/ore_rock.gd":
 			continue
 		states[str(child.name)] = child.respawn_state()
 	return states

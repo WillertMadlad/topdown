@@ -394,7 +394,9 @@ static func take_oldest_from_bag(bag: Array, item_id: String, count: int = 1) ->
 	var i := 0
 	while i < bag.size() and taken.size() < count:
 		if base_id(str(bag[i])) == target:
-			taken.append(bag.remove_at(i))
+			var removed = bag[i]
+			bag.remove_at(i)
+			taken.append(removed)
 		else:
 			i += 1
 	return taken
@@ -423,7 +425,7 @@ static func item_count(bag: Array, item_id: String) -> int:
 	return count
 
 
-static func take_from_bag(bag: Array, item_id: String, count: int = 1) -> int:
+static func take_from_bag(bag: Array, item_id: String, count: int = 1) -> bool:
 	var taken := 0
 	var target := base_id(item_id)
 	var i := 0
@@ -433,7 +435,7 @@ static func take_from_bag(bag: Array, item_id: String, count: int = 1) -> int:
 			taken += 1
 		else:
 			i += 1
-	return taken
+	return taken >= count
 
 
 static func item_bonuses(item_string: String) -> Dictionary:

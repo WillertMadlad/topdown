@@ -16,6 +16,32 @@ func _ready() -> void:
 	body_shape.radius = 14.0
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	_add_look()
+
+
+func _add_look() -> void:
+	var rock := Polygon2D.new()
+	rock.color = Color(0.34, 0.32, 0.36)
+	rock.polygon = PackedVector2Array([
+		Vector2(-14, 4), Vector2(-10, -8), Vector2(-1, -13), Vector2(10, -9),
+		Vector2(15, 2), Vector2(9, 12), Vector2(-7, 12),
+	])
+	rock.z_index = 3
+	add_child(rock)
+	var shine := Polygon2D.new()
+	shine.color = Color(0.62, 0.60, 0.68)
+	shine.polygon = PackedVector2Array([
+		Vector2(-7, -5), Vector2(0, -10), Vector2(7, -5), Vector2(0, -1),
+	])
+	shine.z_index = 4
+	add_child(shine)
+	var ore_spot := Polygon2D.new()
+	ore_spot.color = Color(0.72, 0.52, 0.26)
+	ore_spot.polygon = PackedVector2Array([
+		Vector2(4, 2), Vector2(9, 1), Vector2(8, 7), Vector2(3, 6),
+	])
+	ore_spot.z_index = 4
+	add_child(ore_spot)
 
 
 func _physics_process(delta: float) -> void:
@@ -132,23 +158,23 @@ func _mine(player: Node) -> void:
 	if shape_node:
 		shape_node.disabled = true
 	respawn_at = int(player.world_minutes()) + respawn_hours * 60
-	var mining_game := preload("res://scripts/mining_minigame.gd").instantiate()
+	var mining_game: CanvasLayer = preload("res://scripts/mining_minigame.gd").new()
 	add_child(mining_game)
 	mining_game.finished.connect(func(score: int) -> void:
 		if score >= 0:
 			var mining_exp_gain := maxi(1, int(round(float(score) * 0.5)))
-			var levels_gained := player.gain_mining_experience(mining_exp_gain)
+			var levels_gained: int = player.gain_mining_experience(mining_exp_gain)
 			if levels_gained > 0:
 				var log := get_parent().get_node_or_null("Combat")
 				if log and log.has_method("_log"):
 					log._log("Mining level up to %d!" % player.mining_level)
 			var ore_quality := 50
-			var mining_skill_score := min(int(player.mining_level) * 5, 100)
+			var mining_skill_score := mini(int(player.mining_level) * 5, 100)
 			ore_quality = int(round(0.7 * score + 0.3 * mining_skill_score))
 			ore_quality = clampi(ore_quality, 0, 100)
-			var ore_string := preload("res://scripts/items.gd").make_item_string(drop_id, ore_quality)
+			var ore_string: String = preload("res://scripts/items.gd").make_item_string(drop_id, ore_quality)
 			player.bag.append(ore_string)
-			var item := preload("res://scripts/items.gd").get_item(drop_id)
+			var item: Dictionary = preload("res://scripts/items.gd").get_item(drop_id)
 			var log := get_parent().get_node_or_null("Combat")
 			if log and log.has_method("_log"):
 				log._log("Mined %s." % item.get("name", drop_id))

@@ -13,7 +13,6 @@ var status_label: Label
 var list_box: VBoxContainer
 var recipes_tab: Button
 var cancel_button: Button
-var mining_minigame: CanvasLayer
 var smithing_minigame: CanvasLayer
 var pending_recipe_id: String
 var pending_ore_qualities: Array
@@ -25,11 +24,8 @@ func _ready() -> void:
 	player = get_parent().get_node("Player")
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
-	mining_minigame = preload("res://scripts/mining_minigame.gd").instantiate()
-	smithing_minigame = preload("res://scripts/smithing_minigame.gd").instantiate()
-	add_child(mining_minigame)
+	smithing_minigame = preload("res://scripts/smithing_minigame.gd").new()
 	add_child(smithing_minigame)
-	mining_minigame.finished.connect(_on_mining_finished)
 	smithing_minigame.finished.connect(_on_smithing_finished)
 	_build_prompt()
 
@@ -115,7 +111,7 @@ func _refresh() -> void:
 		material_counts[str(row.id)] = int(row.count)
 
 	for recipe_id in Items.RECIPES.keys():
-		var recipe := Items.RECIPES[recipe_id]
+		var recipe: Dictionary = Items.RECIPES[recipe_id]
 		var result_item := Items.get_item(str(recipe.result))
 		var base_item := Items.get_item(str(recipe.base_item))
 		var can_craft := true
@@ -123,7 +119,7 @@ func _refresh() -> void:
 
 		for mat_id in recipe.materials.keys():
 			var needed := int(recipe.materials[mat_id])
-			var have := material_counts.get(mat_id, 0)
+			var have: int = int(material_counts.get(mat_id, 0))
 			if have < needed:
 				can_craft = false
 				var mat_item := Items.get_item(mat_id)
@@ -135,7 +131,6 @@ func _refresh() -> void:
 			missing_text = "Need %d coins" % int(recipe.cost)
 
 		var base_in_bag := Items.item_count(player.bag, str(recipe.base_item))
-		var base_equipped := Items.is_equipped(player.equipped, str(recipe.base_item))
 		if base_in_bag <= 0:
 			can_craft = false
 			missing_text = "Need %s" % base_item.get("name", str(recipe.base_item))
@@ -187,7 +182,7 @@ func _recipe_row(title: String, detail: String, can_craft: bool, recipe_id: Stri
 	words.add_child(blurb)
 	row.add_child(words)
 
-	var button := _tab(can_craft ? "Craft" : "Missing")
+	var button := _tab("Craft" if can_craft else "Missing")
 	button.custom_minimum_size = Vector2(84, 36)
 	button.disabled = not can_craft
 	var chosen := recipe_id
@@ -197,9 +192,10 @@ func _recipe_row(title: String, detail: String, can_craft: bool, recipe_id: Stri
 
 
 func _start_craft(recipe_id: String) -> void:
-	var recipe := Items.RECIPES[recipe_id]
+	var recipe: Dictionary = Items.RECIPES[recipe_id]
 	pending_recipe_id = recipe_id
 	pending_materials = recipe.materials.duplicate()
+	pending_ore_qualities = []
 
 	var uses_ore := false
 	for mat_id in pending_materials.keys():
@@ -212,21 +208,26 @@ func _start_craft(recipe_id: String) -> void:
 		var ore_needed := int(pending_materials["iron_ore"])
 		var taken_ore := Items.take_oldest_from_bag(player.bag, "iron_ore", ore_needed)
 		if taken_ore.size() < ore_needed:
+			for ore_str in taken_ore:
+				player.bag.append(ore_str)
 			status_label.text = "Not enough iron ore (internal error)."
 			_refresh()
 			return
 		for ore_str in taken_ore:
 			pending_ore_qualities.append(Items.quality(str(ore_str)))
 
-		var ore_minigame := mining_minigame
-		ore_minigame.start(Vector2.ZERO, "iron_ore", int(player.mining_level))
-	else:
-		pending_ore_qualities = []
-		_start_smithing()
+	_start_smithing()
 	_refresh()
 
 
-func _on_mining_finished(score: int) -> void:
+func _start_smithing() -> void:
+	var smithing_game := smithing_minigame
+	smithing_game.start(int(player.blacksmith_level))
+
+
+func _on_smithing_finished(score: int) -> void:
+	if choosing:
+		get_tree().paused = true
 	if score < 0:
 		for ore_qual in pending_ore_qualities:
 			player.bag.append(Items.make_item_string("iron_ore", ore_qual))
@@ -234,71 +235,18 @@ func _on_mining_finished(score: int) -> void:
 		_refresh()
 		return
 
-	var avg_ore_quality := 0
+	var recipe: Dictionary = Items.RECIPES[pending_recipe_id]
+
+	var avg_ore_quality := 50
 	if pending_ore_qualities.size() > 0:
 		var sum := 0
 		for q in pending_ore_qualities:
 			sum += q
 		avg_ore_quality = int(round(float(sum) / float(pending_ore_qualities.size())))
-	else:
-		avg_ore_quality = 50
 
-	var mining_skill_score := min(int(player.mining_level) * 5, 100)
-	var final_ore_quality := int(round(0.7 * score + 0.3 * mining_skill_score))
-	final_ore_quality = clampi(final_ore_quality, 0, 100)
-
-	var ore_minigame := mining_minigame
-	var ore_result := final_ore_quality
-	status_label.text = "Ore ready. Starting smithing..."
-
-	var mining_exp_gain := maxi(1, int(round(float(score) * 0.5)))
-	var levels_gained := player.gain_mining_experience(mining_exp_gain)
-	if levels_gained > 0:
-		status_label.text += " Mining level up to %d!" % player.mining_level
-
-	await get_tree().create_timer(1.0).timeout
-	_start_smithing(final_ore_quality)
-
-
-func _start_smithing(avg_ore_quality: int = 50) -> void:
-	var smithing_game := smithing_minigame
-	smithing_game.start(int(player.blacksmith_level), avg_ore_quality)
-
-
-func _on_smithing_finished(score: int) -> void:
-	if score < 0:
-		for ore_qual in pending_ore_qualities:
-			player.bag.append(Items.make_item_string("iron_ore", ore_qual))
-		pending_ore_qualities = []
-		_refresh()
-		return
-
-	var recipe := Items.RECIPES[pending_recipe_id]
-
-	var uses_ore := false
-	for mat_id in pending_materials.keys():
-		if mat_id == "iron_ore":
-			uses_ore = true
-			break
-
-	var final_quality := 50
-	if uses_ore:
-		var avg_ore_quality := 0
-		if pending_ore_qualities.size() > 0:
-			var sum := 0
-			for q in pending_ore_qualities:
-				sum += q
-			avg_ore_quality = int(round(float(sum) / float(pending_ore_qualities.size())))
-		else:
-			avg_ore_quality = 50
-
-		var blacksmith_skill_score := min(int(player.blacksmith_level) * 5, 100)
-		final_quality = int(round(0.4 * score + 0.35 * avg_ore_quality + 0.25 * blacksmith_skill_score))
-		final_quality = clampi(final_quality, 0, 100)
-	else:
-		var blacksmith_skill_score := min(int(player.blacksmith_level) * 5, 100)
-		final_quality = int(round(0.4 * score + 0.35 * 50 + 0.25 * blacksmith_skill_score))
-		final_quality = clampi(final_quality, 0, 100)
+	var blacksmith_skill_score := mini(int(player.blacksmith_level) * 5, 100)
+	var final_quality := int(round(0.4 * score + 0.35 * avg_ore_quality + 0.25 * blacksmith_skill_score))
+	final_quality = clampi(final_quality, 0, 100)
 
 	for mat_id in pending_materials.keys():
 		var needed := int(pending_materials[mat_id])
@@ -316,7 +264,7 @@ func _on_smithing_finished(score: int) -> void:
 	player.bag.append(result_item_string)
 
 	var smithing_exp_gain := maxi(1, int(round(float(score) * 0.5)))
-	var levels_gained := player.gain_blacksmith_experience(smithing_exp_gain)
+	var levels_gained: int = player.gain_blacksmith_experience(smithing_exp_gain)
 	if levels_gained > 0:
 		status_label.text = "Crafted %s! Smithing level up to %d!" % [Items.display_name(result_item_string), player.blacksmith_level]
 	else:
@@ -331,7 +279,7 @@ func _on_smithing_finished(score: int) -> void:
 func _build_prompt() -> void:
 	hint = Label.new()
 	hint.text = "E  Blacksmith"
-	hint.position = Vector2(108, 492)
+	hint.position = Vector2(292, 492)
 	hint.visible = false
 	hint.z_index = 20
 	hint.add_theme_font_size_override("font_size", 18)
