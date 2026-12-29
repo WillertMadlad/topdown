@@ -64,14 +64,7 @@ func _ready() -> void:
 func _add_roads() -> void:
 	_add_road(Rect2(40, 500, 880, 56))
 	_add_road(Rect2(640, 186, 48, 370))
-	_add_road(Rect2(226, 254, 84, 56))
-	_add_road(Rect2(40, 190, 460, 56))
-	_add_road(Rect2(160, 190, 56, 366))
-	_add_road(Rect2(40, 500, 880, 56))
-	_add_road(Rect2(640, 186, 48, 370))
-	_add_road(Rect2(226, 254, 84, 56))
-	_add_road(Rect2(300, 104, 332, 56))
-	_add_road(Rect2(400, 30, 80, 70))
+	_add_road(Rect2(40, 190, 600, 56))
 
 
 func _add_road(area: Rect2) -> void:
@@ -749,8 +742,8 @@ func _add_inn() -> void:
 	_add_stairs_mark(Vector2(86, 146), "Down")
 	_add_stairs_mark(Vector2(298, 146), "Up")
 	_add_keeper(Vector2(138, 62), "inn")
-	_add_stairs(Vector2(86, 146), Vector2(210, 2210))
-	_add_stairs(Vector2(298, 146), Vector2(200, 2638))
+	_add_stairs(Vector2(86, 146), Vector2(210, 2260))
+	_add_stairs(Vector2(298, 146), Vector2(200, 2688))
 	_add_signpost(Vector2(228, 172), "INN")
 	var inn := Area2D.new()
 	inn.name = "Inn"
@@ -780,7 +773,7 @@ func _add_inn_basement() -> void:
 	_add_patch(Rect2(300, 2260, 70, 28), Color(0.40, 0.28, 0.16))
 	_add_patch(Rect2(150, 2300, 36, 22), Color(0.46, 0.34, 0.20))
 	_add_stairs_mark(Vector2(160, 2320), "Up")
-	_add_stairs(Vector2(160, 2320), Vector2(390, 398))
+	_add_stairs(Vector2(160, 2320), Vector2(126, 146))
 	var sign := Label.new()
 	sign.text = "BASEMENT"
 	sign.position = Vector2(230, 2408)
@@ -801,7 +794,7 @@ func _add_inn_upstairs() -> void:
 	for room_index in range(3):
 		_add_inn_room(room_index)
 	_add_stairs_mark(Vector2(150, 2720), "Down")
-	_add_stairs(Vector2(150, 2720), Vector2(520, 398))
+	_add_stairs(Vector2(150, 2720), Vector2(258, 146))
 	var sign := Label.new()
 	sign.text = "ROOMS"
 	sign.position = Vector2(360, 2818)
