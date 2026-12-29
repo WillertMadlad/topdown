@@ -65,6 +65,10 @@ func _add_roads() -> void:
 	_add_road(Rect2(40, 500, 880, 56))
 	_add_road(Rect2(640, 186, 48, 370))
 	_add_road(Rect2(226, 254, 84, 56))
+	_add_road(Rect2(160, 240, 56, 288))
+	_add_road(Rect2(40, 500, 880, 56))
+	_add_road(Rect2(640, 186, 48, 370))
+	_add_road(Rect2(226, 254, 84, 56))
 	_add_road(Rect2(300, 154, 332, 56))
 	_add_road(Rect2(400, 80, 80, 70))
 
@@ -576,8 +580,8 @@ func _add_house() -> void:
 	_add_wall(Rect2(bounds.position.x, bounds.position.y, bounds.size.x, 18), HOUSE_WALL)
 	_add_wall(Rect2(bounds.position.x, 54, 18, 114), HOUSE_WALL)
 	_add_wall(Rect2(bounds.position.x + bounds.size.x - 18, 54, 18, 114), HOUSE_WALL)
-	_add_wall(Rect2(bounds.position.x, 168, 76, 18), HOUSE_WALL)
-	_add_wall(Rect2(bounds.position.x + bounds.size.x - 76, 168, 76, 18), HOUSE_WALL)
+	_add_wall(Rect2(bounds.end.x - 76, bounds.end.y, 76, 18), HOUSE_WALL)
+	_add_wall(Rect2(bounds.position.x, bounds.end.y, 76, 18), HOUSE_WALL)
 
 	_add_patch(Rect2(582, 54, 164, 4), HOUSE_TRIM)
 	_add_patch(Rect2(582, 54, 4, 114), HOUSE_TRIM)
@@ -596,7 +600,7 @@ func _add_meadow() -> void:
 	_add_patch(Rect2(40, 360, 160, 80), Color(0.22, 0.48, 0.26))
 	_add_patch(Rect2(760, 360, 150, 90), Color(0.2, 0.45, 0.24))
 	_add_pond(Vector2(300, 590))
-	for spot in [Vector2(90, 120), Vector2(250, 150), Vector2(340, 180), Vector2(860, 140), Vector2(740, 560), Vector2(80, 580), Vector2(480, 90)]:
+	for spot in [Vector2(340, 180), Vector2(860, 140), Vector2(740, 560), Vector2(80, 580), Vector2(480, 90)]:
 		_add_tree(spot)
 	for flower in [Vector2(280, 200), Vector2(250, 560), Vector2(520, 580), Vector2(430, 580), Vector2(720, 570)]:
 		_add_flower(flower)
