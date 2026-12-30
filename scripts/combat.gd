@@ -248,9 +248,9 @@ func _add_armor_exp() -> void:
 
 func _speed_follow_up_chance() -> float:
 	var diff := float(_power(player, "speed")) - float(enemy.speed)
-	if diff < SPEED_FOLLOW_UP_MARGIN:
+	if diff <= SPEED_FOLLOW_UP_MARGIN:
 		return 0.0
-	return clampf(diff * SPEED_FOLLOW_UP_PER_POINT, 0.0, SPEED_FOLLOW_UP_MAX_CHANCE)
+	return clampf((diff - SPEED_FOLLOW_UP_MARGIN) * SPEED_FOLLOW_UP_PER_POINT, 0.0, SPEED_FOLLOW_UP_MAX_CHANCE)
 
 
 func _try_speed_follow_up() -> void:
