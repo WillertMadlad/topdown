@@ -37,7 +37,6 @@ var enemy_guard_label: Label
 var player_magic_label: Label
 var player_magic_bar: ProgressBar
 var heavy_button: Button
-var bandage_button: Button
 
 
 func _ready() -> void:
@@ -70,8 +69,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_action("defend")
 		KEY_4:
 			_on_action("flee")
-		KEY_5:
-			_on_action("bandage")
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -153,9 +150,6 @@ func _run() -> void:
 				player.defending = true
 				_log("You guard. The next hit is halved.")
 				_refresh()
-			elif action == "bandage":
-				_log(str(player.use_from_bag("bandage")))
-				_refresh()
 		else:
 			_set_commands_enabled(false)
 			status_label.text = "%s's turn" % enemy.display_name
@@ -195,7 +189,7 @@ func _speed_text(value: float) -> String:
 func _choose_player_action() -> String:
 	_show_commands()
 	_set_commands_enabled(true)
-	status_label.text = "Your turn    1 Attack    2 Heavy    3 Defend    4 Flee    5 Bandage"
+	status_label.text = "Your turn    1 Attack    2 Heavy    3 Defend    4 Flee"
 	waiting_for_player = true
 	var action: String = await action_chosen
 	return action
@@ -206,18 +200,6 @@ func _on_action(action: String) -> void:
 		return
 	if action == "heavy" and int(player.magic) < player.HEAVY_STRIKE_COST:
 		_log("Not enough Magic. Heavy Sword Strike costs %d." % player.HEAVY_STRIKE_COST)
-		_set_commands_enabled(true)
-		return
-	if action == "bandage" and int(player.bandage_count()) <= 0:
-		_log("You have no bandages.")
-		_set_commands_enabled(true)
-		return
-	if action == "bandage" and int(player.health) >= int(player.max_health()):
-		_log("Your health is already full.")
-		_set_commands_enabled(true)
-		return
-	if action == "bandage" and bool(player.heal_active("bandage")):
-		_log("You already have a bandage on.")
 		_set_commands_enabled(true)
 		return
 	waiting_for_player = false
@@ -468,10 +450,6 @@ func _set_commands_enabled(enabled: bool) -> void:
 		if child is Button:
 			if child == heavy_button:
 				child.disabled = (not enabled) or int(player.magic) < player.HEAVY_STRIKE_COST
-			elif child == bandage_button:
-				var count := int(player.bandage_count())
-				child.text = "Bandage %d  [5]" % count
-				child.disabled = (not enabled) or count <= 0 or bool(player.heal_active("bandage"))
 			else:
 				child.disabled = not enabled
 
@@ -566,17 +544,14 @@ func _build() -> void:
 	heavy_button = _command_button("Heavy Strike  [2]", Color(0.62, 0.36, 0.82))
 	var defend := _command_button("Defend  [3]", Color(0.28, 0.48, 0.72))
 	var flee := _command_button("Flee  [4]", Color(0.36, 0.38, 0.44))
-	bandage_button = _command_button("Bandage 0  [5]", Color(0.36, 0.62, 0.42))
 	attack.pressed.connect(func() -> void: _on_action("attack"))
 	heavy_button.pressed.connect(func() -> void: _on_action("heavy"))
 	defend.pressed.connect(func() -> void: _on_action("defend"))
 	flee.pressed.connect(func() -> void: _on_action("flee"))
-	bandage_button.pressed.connect(func() -> void: _on_action("bandage"))
 	command_row.add_child(attack)
 	command_row.add_child(heavy_button)
 	command_row.add_child(defend)
 	command_row.add_child(flee)
-	command_row.add_child(bandage_button)
 
 	continue_button = _command_button("Continue", Color(0.75, 0.62, 0.28))
 	continue_button.visible = false
