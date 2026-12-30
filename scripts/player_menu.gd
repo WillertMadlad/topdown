@@ -406,11 +406,11 @@ func _refresh_bag() -> void:
 		bag_list.add_child(empty)
 		return
 	for row in rows:
-		bag_list.add_child(_bag_row(str(row.id), int(row.count)))
+		bag_list.add_child(_bag_row(str(row.item), int(row.count)))
 
 
-func _bag_row(item_id: String, count: int) -> Panel:
-	var item := Items.get_item(item_id)
+func _bag_row(item_string: String, count: int) -> Panel:
+	var item := Items.get_item(item_string)
 	var slot := Panel.new()
 	slot.custom_minimum_size = Vector2(0, 62)
 	var style := StyleBoxFlat.new()
@@ -429,7 +429,7 @@ func _bag_row(item_id: String, count: int) -> Panel:
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var name := Label.new()
-	name.text = "%s  x%d" % [item.get("name", item_id), count]
+	name.text = "%s  x%d" % [Items.display_name(item_string), count]
 	name.add_theme_font_size_override("font_size", 18)
 	name.add_theme_color_override("font_color", Color(0.93, 0.86, 0.62))
 	words.add_child(name)
@@ -447,7 +447,7 @@ func _bag_row(item_id: String, count: int) -> Panel:
 	if action != "":
 		var button := _tab_button(action)
 		button.custom_minimum_size = Vector2(96, 36)
-		var chosen := item_id
+		var chosen := item_string
 		var chosen_action := action
 		button.pressed.connect(func() -> void:
 			if chosen_action == "Use":

@@ -170,8 +170,7 @@ func try_buy_inn_meal() -> String:
 
 
 func try_sell(item_id: String) -> String:
-	var parsed := Items.parse_item_string(item_id)
-	if not Items.take_from_bag(bag, str(parsed.id)):
+	if not Items.take_from_bag(bag, item_id):
 		return "That is not in your bag."
 	var price := Items.sell_price(item_id)
 	coins += price
@@ -202,7 +201,7 @@ func equip_from_bag(item_id: String) -> String:
 	sync_weapon_grip()
 	health = mini(health, max_health())
 	refresh_look()
-	return "Equipped %s." % item.get("name", parsed.id)
+	return "Equipped %s." % Items.display_name(item_id)
 
 
 func unequip_slot(slot: String) -> String:

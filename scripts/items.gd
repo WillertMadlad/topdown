@@ -475,11 +475,23 @@ static func get_item(item_id: String) -> Dictionary:
 	return item
 
 
+static func is_crafted_item(item_id: String) -> bool:
+	var target := base_id(item_id)
+	for recipe_id in RECIPES.keys():
+		var recipe: Dictionary = RECIPES[recipe_id]
+		if str(recipe.result) == target:
+			return true
+	return false
+
+
 static func display_name(item_id: String) -> String:
 	var item := get_item(item_id)
 	if item.is_empty():
 		return "Unknown"
-	return str(item.get("name", item_id))
+	var item_name := str(item.get("name", item_id))
+	if is_crafted_item(item_id):
+		return "%s %s" % [quality_tier_name(quality(item_id)), item_name]
+	return item_name
 
 
 static func sell_price(item_id: String) -> int:
@@ -530,12 +542,15 @@ static func stack_bag(bag: Array) -> Array:
 	var order: Array[String] = []
 	for raw_id in bag:
 		var item_id := base_id(str(raw_id))
-		if not counts.has(item_id):
-			order.append(item_id)
-		counts[item_id] = int(counts.get(item_id, 0)) + 1
+		var key := item_id
+		if is_crafted_item(item_id):
+			key = make_item_string(item_id, quality(str(raw_id)))
+		if not counts.has(key):
+			order.append(key)
+		counts[key] = int(counts.get(key, 0)) + 1
 	var rows: Array = []
-	for item_id in order:
-		rows.append({"id": item_id, "count": int(counts[item_id])})
+	for key in order:
+		rows.append({"id": base_id(key), "item": key, "count": int(counts[key])})
 	return rows
 
 
@@ -579,9 +594,15 @@ static func item_count(bag: Array, item_id: String) -> int:
 static func take_from_bag(bag: Array, item_id: String, count: int = 1) -> bool:
 	var taken := 0
 	var target := base_id(item_id)
+	var exact_quality := item_id.contains("#")
+	var want_quality := quality(item_id)
 	var i := 0
 	while i < bag.size() and taken < count:
-		if base_id(str(bag[i])) == target:
+		var raw := str(bag[i])
+		var matches := base_id(raw) == target
+		if matches and exact_quality:
+			matches = quality(raw) == want_quality
+		if matches:
 			bag.remove_at(i)
 			taken += 1
 		else:

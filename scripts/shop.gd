@@ -105,10 +105,10 @@ func _refresh_goods() -> void:
 			list_box.add_child(_note("Your bag is empty."))
 			return
 		for row in rows:
-			var item_id := str(row.id)
+			var item_id := str(row.item)
 			var item := Items.get_item(item_id)
 			var count := int(row.count)
-			var title := "%s  x%d" % [item.get("name", item_id), count]
+			var title := "%s  x%d" % [Items.display_name(item_id), count]
 			var detail := "Sell for %d coins. %s" % [Items.sell_price(item_id), item.get("blurb", "")]
 			list_box.add_child(_goods_row(title, detail, "Sell", item_id))
 		return

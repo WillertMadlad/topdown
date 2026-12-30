@@ -116,7 +116,7 @@ func _refresh() -> void:
 	var rows: Array = Items.stack_bag(player.bag)
 	var material_counts := {}
 	for row in rows:
-		material_counts[str(row.id)] = int(row.count)
+		material_counts[str(row.id)] = int(material_counts.get(str(row.id), 0)) + int(row.count)
 
 	for recipe_id in Items.RECIPES.keys():
 		var recipe: Dictionary = Items.RECIPES[recipe_id]
@@ -279,7 +279,7 @@ func _on_smithing_finished(score: int) -> void:
 
 	var smithing_exp_gain := maxi(1, int(round(float(score) * 0.5)))
 	var levels_gained: int = player.gain_blacksmith_experience(smithing_exp_gain)
-	var crafted_name := "%s %s" % [Items.quality_tier_name(final_quality), Items.display_name(result_item_string)]
+	var crafted_name := Items.display_name(result_item_string)
 	if levels_gained > 0:
 		status_label.text = "Crafted %s! Smithing level up to %d!" % [crafted_name, player.blacksmith_level]
 	else:
