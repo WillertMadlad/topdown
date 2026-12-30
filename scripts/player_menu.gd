@@ -673,6 +673,9 @@ func _stat_block(stat: Dictionary) -> Control:
 	value.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
 	row.add_child(value)
 	value_labels[stat["key"]] = value
+	var value_pad := Control.new()
+	value_pad.custom_minimum_size = Vector2(18, 0)
+	row.add_child(value_pad)
 	block.add_child(row)
 
 	var detail := Label.new()
