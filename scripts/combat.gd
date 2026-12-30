@@ -410,7 +410,7 @@ func _refresh() -> void:
 	enemy_bar.value = enemy.health
 	_tint_bar(player_bar, float(player.health) / float(maxi(player.max_health(), 1)))
 	_tint_bar(enemy_bar, float(enemy.health) / float(maxi(enemy.max_health(), 1)))
-	player_stats_label.text = "Level %d    Sword %d    Armor %d\nStrength %d    Speed %d\nVitality %d    Luck %d    Defence %d (-%d)\n%d coins" % [player.level, player.mastery_level, player.armor_level, _power(player, "strength"), _power(player, "speed"), player.vitality + player.gear_bonus("vitality"), _power(player, "luck"), player.defence_value(), player.defence_reduction(), player.coins]
+	player_stats_label.text = "Level %d\nStrength %d    Speed %d\nVitality %d    Luck %d    Defence %d\n%d coins" % [player.level, _power(player, "strength"), _power(player, "speed"), player.vitality + player.gear_bonus("vitality"), _power(player, "luck"), player.defence_value(), player.coins]
 	if player_magic_label:
 		player_magic_label.text = "Magic  %d / %d" % [player.magic, player.max_magic()]
 		player_magic_bar.max_value = player.max_magic()
