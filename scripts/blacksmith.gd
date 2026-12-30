@@ -277,10 +277,11 @@ func _on_smithing_finished(score: int) -> void:
 
 	var smithing_exp_gain := maxi(1, int(round(float(score) * 0.5)))
 	var levels_gained: int = player.gain_blacksmith_experience(smithing_exp_gain)
+	var crafted_name := "%s %s" % [Items.quality_tier_name(final_quality), Items.display_name(result_item_string)]
 	if levels_gained > 0:
-		status_label.text = "Crafted %s! Smithing level up to %d!" % [Items.display_name(result_item_string), player.blacksmith_level]
+		status_label.text = "Crafted %s! Smithing level up to %d!" % [crafted_name, player.blacksmith_level]
 	else:
-		status_label.text = "Crafted %s!" % Items.display_name(result_item_string)
+		status_label.text = "Crafted %s!" % crafted_name
 
 	pending_recipe_id = ""
 	pending_materials = {}

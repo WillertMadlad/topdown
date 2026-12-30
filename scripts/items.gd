@@ -407,19 +407,22 @@ const QUALITY_BONUS_TABLE := {
 	"threshold_2": 40,
 	"threshold_3": 70,
 	"threshold_4": 90,
+	"threshold_5": 95,
 	"bonus_0": -2,
 	"bonus_1": 0,
 	"bonus_2": 1,
 	"bonus_3": 2,
 	"bonus_4": 3,
+	"bonus_5": 4,
 }
 
 
 static func get_item(item_id: String) -> Dictionary:
-	if not CATALOG.has(item_id):
+	var resolved := base_id(item_id)
+	if not CATALOG.has(resolved):
 		return {}
-	var item: Dictionary = CATALOG[item_id].duplicate()
-	item["id"] = item_id
+	var item: Dictionary = CATALOG[resolved].duplicate()
+	item["id"] = resolved
 	return item
 
 
@@ -554,6 +557,21 @@ static func item_bonuses(item_string: String) -> Dictionary:
 	return bonuses
 
 
+static func quality_tier_name(quality: int) -> String:
+	var q := QUALITY_BONUS_TABLE
+	if quality < q.threshold_1:
+		return str(q.tier_0_name)
+	if quality < q.threshold_2:
+		return str(q.tier_1_name)
+	if quality < q.threshold_3:
+		return str(q.tier_2_name)
+	if quality < q.threshold_4:
+		return str(q.tier_3_name)
+	if quality < q.threshold_5:
+		return str(q.tier_4_name)
+	return str(q.tier_5_name)
+
+
 static func quality_bonus_for(quality: int) -> int:
 	var q := QUALITY_BONUS_TABLE
 	if quality < q.threshold_1:
@@ -564,4 +582,6 @@ static func quality_bonus_for(quality: int) -> int:
 		return q.bonus_2
 	if quality < q.threshold_4:
 		return q.bonus_3
-	return q.bonus_4
+	if quality < q.threshold_5:
+		return q.bonus_4
+	return q.bonus_5
