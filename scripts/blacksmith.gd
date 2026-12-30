@@ -254,10 +254,12 @@ func _on_smithing_finished(score: int) -> void:
 			sum += q
 		avg_ore_quality = int(round(float(sum) / float(pending_ore_qualities.size())))
 
-	var blacksmith_skill_score := mini(int(player.blacksmith_level) * 5, 100)
-	var weighted_quality := int(round(0.4 * score + 0.35 * avg_ore_quality + 0.25 * blacksmith_skill_score))
+	var recipe_category := str(recipe.get("category", "bone"))
+	var skill_per_level := 5 if recipe_category == "bone" else 4
+	var blacksmith_skill_score := mini(int(player.blacksmith_level) * skill_per_level, 100)
+	var weighted_quality := int(round(0.4 * score + 0.4 * avg_ore_quality + 0.20 * blacksmith_skill_score))
 	weighted_quality = clampi(weighted_quality, 0, 100)
-	var level_minimum := clampi(int(player.blacksmith_level) + score, 0, 100)
+	var level_minimum := int(round(minf(float(player.blacksmith_level) + 0.4 * float(score), 100.0)))
 	var final_quality := maxi(weighted_quality, level_minimum)
 
 	for mat_id in pending_materials.keys():
