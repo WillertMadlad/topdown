@@ -7,6 +7,8 @@ var prompt: CanvasLayer
 var hint: Label
 var rank_label: Label
 var note_label: Label
+var debt_label: Label
+var pay_button: Button
 var quest_box: VBoxContainer
 var board_box: VBoxContainer
 var hunt_label: Label
@@ -85,6 +87,7 @@ func _set_choosing(show_choices: bool) -> void:
 		_set_tab(true)
 		_refresh_hunt()
 		_refresh_quest()
+		_refresh_debt()
 
 
 func _set_tab(show_quests: bool) -> void:
@@ -96,8 +99,31 @@ func _rank_note() -> String:
 	if int(player.guild_rank) >= 7:
 		return "You hold the highest guild rank, SS."
 	if int(player.guild_rank) == 0:
-		return "Complete 5 rank F quests to rise. Rank F quests: %d / 5." % int(player.rank_quests)
+		var note := "Complete 5 rank F quests to rise. Rank F quests: %d / 5." % int(player.rank_quests)
+		if int(player.debt) > 0:
+			note += " Guild debt blocks promotion until it is paid."
+		return note
 	return "Rank %s. Complete 5 quests of this rank to rise. No quests of this rank are posted yet." % player.guild_rank_name()
+
+
+func _refresh_debt() -> void:
+	var debt := int(player.debt)
+	if debt <= 0:
+		debt_label.text = "Guild debt: 0 coins"
+		pay_button.text = "No debt to pay"
+		pay_button.disabled = true
+	else:
+		debt_label.text = "Guild debt: %d coins" % debt
+		var payable := mini(int(player.coins), debt)
+		pay_button.text = "Pay %d coins" % payable
+		pay_button.disabled = payable <= 0
+
+
+func _pay_debt() -> void:
+	status_label.text = str(player.pay_debt())
+	rank_label.text = "Rank: %s    Level %d" % [player.guild_rank_name(), int(player.level)]
+	note_label.text = _rank_note()
+	_refresh_debt()
 
 
 func _refresh_hunt() -> void:
@@ -115,6 +141,7 @@ func _claim_hunt() -> void:
 	note_label.text = _rank_note()
 	_refresh_hunt()
 	_refresh_quest()
+	_refresh_debt()
 
 
 func _refresh_quest() -> void:
@@ -144,6 +171,7 @@ func _claim_relic() -> void:
 	note_label.text = _rank_note()
 	_refresh_hunt()
 	_refresh_quest()
+	_refresh_debt()
 
 
 func _build_prompt() -> void:
@@ -210,6 +238,20 @@ func _build_prompt() -> void:
 	note_label.add_theme_font_size_override("font_size", 16)
 	note_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
 	box.add_child(note_label)
+
+	debt_label = Label.new()
+	debt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	debt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	debt_label.add_theme_font_size_override("font_size", 16)
+	debt_label.add_theme_color_override("font_color", Color(0.93, 0.74, 0.42))
+	box.add_child(debt_label)
+
+	pay_button = Button.new()
+	pay_button.focus_mode = Control.FOCUS_NONE
+	pay_button.custom_minimum_size = Vector2(0, 40)
+	pay_button.add_theme_font_size_override("font_size", 17)
+	pay_button.pressed.connect(_pay_debt)
+	box.add_child(pay_button)
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)

@@ -42,6 +42,18 @@ func _paint() -> Image:
 		cloth = Color(0.36, 0.28, 0.18)
 		cloth_dark = Color(0.22, 0.16, 0.10)
 		pants = Color(0.22, 0.18, 0.14)
+	elif role == "nurse":
+		hair = Color(0.46, 0.30, 0.20)
+		cloth = Color(0.88, 0.92, 0.94)
+		cloth_dark = Color(0.62, 0.70, 0.76)
+		pants = Color(0.42, 0.46, 0.52)
+	elif role.begins_with("rescuer_"):
+		var entry: Dictionary = preload("res://scripts/rescuers.gd").get_rescuer(role.substr(8))
+		if not entry.is_empty():
+			hair = Color(entry.get("hair", hair))
+			cloth = Color(entry.get("cloth", cloth))
+			cloth_dark = Color(entry.get("cloth_dark", cloth_dark))
+			pants = Color(entry.get("pants", pants))
 	_rect(image, 9, 2, 10, 2, hair)
 	_rect(image, 7, 4, 14, 4, hair)
 	_rect(image, 8, 6, 3, 2, hair)
@@ -72,6 +84,9 @@ func _paint() -> Image:
 		_rect(image, 15, 25, 4, 4, pants)
 	_rect(image, 8, 29, 5, 2, SHOE)
 	_rect(image, 15, 29, 5, 2, SHOE)
+	if role == "nurse":
+		_rect(image, 8, 1, 12, 5, Color(0.94, 0.96, 0.98))
+		_rect(image, 12, 0, 4, 3, Color(0.80, 0.28, 0.28))
 	return image
 
 

@@ -14,6 +14,7 @@ var dim: ColorRect
 var value_labels := {}
 var detail_labels := {}
 var level_label: Label
+var debt_label: Label
 var exp_label: Label
 var exp_bar: ProgressBar
 var magic_label: Label
@@ -107,6 +108,13 @@ func _any_menu_open() -> bool:
 	var smith := get_parent().get_node_or_null("Blacksmith")
 	if smith != null and smith.choosing:
 		return true
+	var hospital := get_parent().get_node_or_null("GuildHospital")
+	if hospital != null and hospital.choosing:
+		return true
+	for rescuer_name in ["Rescuer_mira", "Rescuer_bram", "Rescuer_jax"]:
+		var rescuer := get_parent().get_node_or_null(rescuer_name)
+		if rescuer != null and rescuer.choosing:
+			return true
 	return false
 
 
@@ -131,6 +139,7 @@ func _refresh() -> void:
 	heal_label.text = str(player.heal_status_text())
 	heal_label.visible = heal_label.text != ""
 	level_label.text = "Level %d     %d coins" % [player.level, player.coins]
+	debt_label.text = "Guild debt: %d coins" % int(player.debt)
 	exp_label.text = "Experience  %s" % player.experience_text()
 	_set_bar(exp_bar, player.experience, player.exp_for_level(player.level))
 	magic_label.text = "Magic  %d / %d" % [player.magic, player.max_magic()]
@@ -196,6 +205,8 @@ func _build_menu() -> void:
 
 	level_label = _centered_label("", 22, Color(0.96, 0.95, 0.92))
 	box.add_child(level_label)
+	debt_label = _centered_label("", 16, Color(0.93, 0.74, 0.42))
+	box.add_child(debt_label)
 	var exp_meter := _meter(Color(0.86, 0.72, 0.32))
 	exp_label = exp_meter.label
 	exp_bar = exp_meter.bar

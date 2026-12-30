@@ -343,18 +343,40 @@ func _finish(result: String) -> void:
 		"lose":
 			_log("You fall.")
 			status_label.text = "Defeated"
-			continue_button.text = "Try again"
+			continue_button.text = "Wake up"
 		"flee":
 			status_label.text = "Escaped"
 			continue_button.text = "Continue"
 	_refresh()
 	await _wait_for_continue()
 	if result == "lose":
-		player.in_combat = false
-		fighting = false
-		get_tree().call_deferred("reload_current_scene")
+		_handle_death()
 		return
 	_shutdown()
+
+
+func _handle_death() -> void:
+	var enemy_name := ""
+	if enemy != null:
+		enemy_name = str(enemy.display_name)
+		enemy.health = enemy.max_health()
+		enemy.defending = false
+		enemy.defeated = false
+		enemy.respawn_at = -1
+		enemy.global_position = enemy.home
+		enemy.visible = true
+		enemy.rearm()
+	fighting = false
+	outcome_ready = false
+	waiting_for_player = false
+	player.in_combat = false
+	player.defending = false
+	enemy = null
+	screen.visible = false
+	lines.clear()
+	var hospital := get_parent().get_node_or_null("GuildHospital")
+	if hospital != null and hospital.has_method("wake_from_death"):
+		hospital.wake_from_death(enemy_name)
 
 
 func _wait_for_continue() -> void:

@@ -45,7 +45,9 @@ func _ready() -> void:
 	_add_inn()
 	_add_inn_basement()
 	_add_inn_upstairs()
+	_add_guild_hospital()
 	_add_guild()
+	_add_rescuers()
 	_add_borders()
 	_add_edge_forest()
 	_add_hint()
@@ -976,6 +978,66 @@ func _add_guild() -> void:
 	guild.add_child(shape_node)
 	guild.set_script(load("res://scripts/guild.gd"))
 	add_child(guild)
+
+
+func _add_guild_hospital() -> void:
+	var wall := Color(0.34, 0.40, 0.52)
+	_add_planks(Rect2(840, 2500, 360, 260))
+	_add_wall(Rect2(822, 2482, 396, 18), wall)
+	_add_wall(Rect2(822, 2482, 18, 296), wall)
+	_add_wall(Rect2(1200, 2482, 18, 296), wall)
+	_add_wall(Rect2(822, 2760, 108, 18), wall)
+	_add_wall(Rect2(1038, 2760, 180, 18), wall)
+	_add_patch(Rect2(880, 2524, 76, 104), Color(0.72, 0.68, 0.62))
+	_add_patch(Rect2(884, 2528, 68, 18), Color(0.94, 0.94, 0.92))
+	_add_patch(Rect2(884, 2546, 68, 76), Color(0.78, 0.84, 0.88))
+	_add_patch(Rect2(884, 2546, 68, 5), Color(0.60, 0.74, 0.84))
+	_add_patch(Rect2(1100, 2524, 76, 104), Color(0.72, 0.68, 0.62))
+	_add_patch(Rect2(1104, 2528, 68, 18), Color(0.94, 0.94, 0.92))
+	_add_patch(Rect2(1104, 2546, 68, 76), Color(0.78, 0.84, 0.88))
+	_add_patch(Rect2(1104, 2546, 68, 5), Color(0.60, 0.74, 0.84))
+	_add_patch(Rect2(1010, 2556, 56, 22), Color(0.42, 0.28, 0.18))
+	_add_keeper(Vector2(1036, 2536), "nurse")
+	_add_stairs_mark(Vector2(978, 2720), "Exit")
+	_add_stairs(Vector2(978, 2720), Vector2(877, 490))
+	var sign := Label.new()
+	sign.text = "GUILD HOSPITAL"
+	sign.position = Vector2(930, 2800)
+	sign.z_index = 5
+	sign.add_theme_font_size_override("font_size", 18)
+	sign.add_theme_color_override("font_color", Color(0.86, 0.78, 0.58))
+	add_child(sign)
+	var hospital := Area2D.new()
+	hospital.name = "GuildHospital"
+	hospital.position = Vector2(1020, 2630)
+	hospital.collision_layer = 0
+	hospital.collision_mask = 1
+	hospital.set_script(load("res://scripts/guild_hospital.gd"))
+	hospital.set("bed_position", Vector2(920, 2590))
+	add_child(hospital)
+
+
+func _add_rescuers() -> void:
+	_add_rescuer(Vector2(150, 222), "mira")
+	_add_rescuer(Vector2(262, 222), "jax")
+	_add_rescuer(Vector2(876, 520), "bram")
+
+
+func _add_rescuer(at: Vector2, rescuer_id: String) -> void:
+	var rescuer := Area2D.new()
+	rescuer.name = "Rescuer_%s" % rescuer_id
+	rescuer.position = at
+	rescuer.collision_layer = 0
+	rescuer.collision_mask = 1
+	var shape_node := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(48, 48)
+	shape_node.shape = shape
+	rescuer.add_child(shape_node)
+	rescuer.set_script(load("res://scripts/rescuer_npc.gd"))
+	rescuer.set("rescuer_id", rescuer_id)
+	add_child(rescuer)
+	_add_keeper(at, "rescuer_%s" % rescuer_id)
 
 
 func _add_clock() -> void:

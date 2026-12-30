@@ -8,7 +8,9 @@ const HEAVY_STRIKE_COST := 10
 const VICTORY_EXP := 50
 const WALK_SCREEN_MINUTES := 10.0
 const SLEEP_RESTORE := 100
+const RANK_QUESTS_FOR_PROMOTION := 5
 const Items = preload("res://scripts/items.gd")
+const DeathRules = preload("res://scripts/death_rules.gd")
 
 @export var strength := 8
 @export var speed := 10
@@ -35,6 +37,8 @@ var minute_of_day := 8 * 60
 var walk_minutes := 0.0
 var heal_effects := {}
 var coins := 0
+var debt := 0
+var rescuer := ""
 var inn_room_until: Array = [0, 0, 0]
 var hunt_turnins := 0
 var relic_turnins := 0
@@ -173,8 +177,9 @@ func try_sell(item_id: String) -> String:
 	if not Items.take_from_bag(bag, item_id):
 		return "That is not in your bag."
 	var price := Items.sell_price(item_id)
-	coins += price
-	return "Sold %s for %d coins." % [Items.display_name(item_id), price]
+	var debt_paid := _debt_share_from(price)
+	coins += price - debt_paid
+	return "Sold %s for %d coins.%s" % [Items.display_name(item_id), price, _debt_share_text(debt_paid)]
 
 
 func equip_from_bag(item_id: String) -> String:
@@ -229,9 +234,11 @@ func claim_hunt() -> String:
 		return "You need 3 goblin ears. You have %d." % item_count("goblin_ear")
 	for _ear in range(3):
 		Items.take_from_bag(bag, "goblin_ear")
-	coins += 80
+	var reward := 80
+	var debt_paid := _debt_share_from(reward)
+	coins += reward - debt_paid
 	hunt_turnins += 1
-	var text := "Turned in 3 goblin ears for 80 coins."
+	var text := "Turned in 3 goblin ears for 80 coins.%s" % _debt_share_text(debt_paid)
 	if guild_rank == 0:
 		text += complete_rank_quest()
 	return text
@@ -257,10 +264,12 @@ func claim_relic() -> String:
 	if item_count("relic") < 1:
 		return "You need the Sealed Relic. You have none."
 	Items.take_from_bag(bag, "relic")
-	coins += 120
+	var reward := 120
+	var debt_paid := _debt_share_from(reward)
+	coins += reward - debt_paid
 	relic_turnins += 1
 	quests["relic"] = "turned_in"
-	var text := "Returned the Sealed Relic for 120 coins."
+	var text := "Returned the Sealed Relic for 120 coins.%s" % _debt_share_text(debt_paid)
 	if guild_rank == 0:
 		text += complete_rank_quest()
 	return text
@@ -269,12 +278,55 @@ func claim_relic() -> String:
 func complete_rank_quest() -> String:
 	if guild_rank >= 7:
 		return ""
-	rank_quests += 1
-	if rank_quests >= 5:
+	if rank_quests < RANK_QUESTS_FOR_PROMOTION:
+		rank_quests += 1
+	if rank_quests >= RANK_QUESTS_FOR_PROMOTION and debt > 0:
+		return " Rank %s quests: %d / %d. Your guild debt blocks promotion." % [guild_rank_name(), rank_quests, RANK_QUESTS_FOR_PROMOTION]
+	var promoted := _promote_if_ready()
+	if promoted != "":
+		return promoted
+	return " Rank %s quests: %d / %d." % [guild_rank_name(), rank_quests, RANK_QUESTS_FOR_PROMOTION]
+
+
+func _promote_if_ready() -> String:
+	if guild_rank >= 7:
+		return ""
+	if rank_quests >= RANK_QUESTS_FOR_PROMOTION:
 		guild_rank += 1
 		rank_quests = 0
 		return " Guild rank is now %s." % guild_rank_name()
-	return " Rank %s quests: %d / 5." % [guild_rank_name(), rank_quests]
+	return ""
+
+
+func _debt_share_from(amount: int) -> int:
+	if debt <= 0 or amount <= 0:
+		return 0
+	var share := int(floor(float(amount) * float(DeathRules.REWARD_DEBT_SHARE)))
+	var paid := mini(debt, share)
+	debt -= paid
+	return paid
+
+
+func _debt_share_text(debt_paid: int) -> String:
+	if debt_paid <= 0:
+		return ""
+	if debt_paid == 1:
+		return " 1 coin goes to your guild debt."
+	return " %d coins go to your guild debt." % debt_paid
+
+
+func pay_debt() -> String:
+	if debt <= 0:
+		return "You have no guild debt."
+	var paid := mini(coins, debt)
+	if paid <= 0:
+		return "You have no coins to pay. Guild debt: %d coins." % debt
+	coins -= paid
+	debt -= paid
+	var text := "Paid %d coins to the guild. Guild debt: %d coins." % [paid, debt]
+	if debt <= 0:
+		text += _promote_if_ready()
+	return text
 
 
 func guild_rank_name() -> String:

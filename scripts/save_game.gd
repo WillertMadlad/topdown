@@ -3,6 +3,7 @@ extends RefCounted
 const SLOT_COUNT := 5
 static var load_on_start := false
 static var pending_slot := 1
+static var active_slot := 0
 
 
 static func slot_path(slot: int) -> String:
@@ -63,6 +64,8 @@ static func save_player(player: Node, slot: int) -> bool:
 		"day": player.day,
 		"minute_of_day": player.minute_of_day,
 		"coins": player.coins,
+		"debt": player.debt,
+		"rescuer": player.rescuer,
 		"inn_rooms": player.inn_room_until,
 		"guild_rank": player.guild_rank,
 		"rank_quests": player.rank_quests,
@@ -80,6 +83,7 @@ static func save_player(player: Node, slot: int) -> bool:
 	if file == null:
 		return false
 	file.store_string(JSON.stringify(data))
+	active_slot = slot
 	return true
 
 
@@ -104,6 +108,8 @@ static func apply_slot(player: Node, slot: int) -> bool:
 	player.day = int(data.get("day", 1))
 	player.minute_of_day = int(data.get("minute_of_day", 8 * 60))
 	player.coins = int(data.get("coins", 0))
+	player.debt = int(data.get("debt", 0))
+	player.rescuer = str(data.get("rescuer", ""))
 	player.guild_rank = int(data.get("guild_rank", 0))
 	player.rank_quests = int(data.get("rank_quests", 0))
 	player.hunt_turnins = int(data.get("hunt_turnins", 0))
@@ -140,6 +146,7 @@ static func apply_slot(player: Node, slot: int) -> bool:
 		player.refresh_look()
 	var pos = data.get("position", [player.global_position.x, player.global_position.y])
 	player.global_position = Vector2(float(pos[0]), float(pos[1]))
+	active_slot = slot
 	return true
 
 

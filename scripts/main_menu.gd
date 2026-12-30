@@ -55,7 +55,10 @@ func _bed_open() -> bool:
 	if inn != null and inn.choosing:
 		return true
 	var guild := get_parent().get_node_or_null("Guild")
-	return guild != null and guild.choosing
+	if guild != null and guild.choosing:
+		return true
+	var hospital := get_parent().get_node_or_null("GuildHospital")
+	return hospital != null and hospital.choosing
 
 
 func _set_open(show_menu: bool) -> void:
@@ -71,6 +74,7 @@ func _set_open(show_menu: bool) -> void:
 func _start_new_game() -> void:
 	var Save = preload("res://scripts/save_game.gd")
 	Save.load_on_start = false
+	Save.active_slot = 0
 	get_tree().paused = false
 	get_tree().change_scene_to_file(GAME_SCENE)
 
