@@ -289,6 +289,7 @@ func _add_dungeon_basement() -> void:
 		ore_rock.collision_layer = 0
 		ore_rock.collision_mask = 1
 		var ore_shape := CollisionShape2D.new()
+		ore_shape.name = "CollisionShape2D"
 		var ore_circle := CircleShape2D.new()
 		ore_circle.radius = 14.0
 		ore_shape.shape = ore_circle

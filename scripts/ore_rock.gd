@@ -8,6 +8,7 @@ var depleted := false
 var respawn_at := -1
 var home := Vector2.ZERO
 var body_shape: CircleShape2D
+var shape_node: CollisionShape2D
 
 
 func _ready() -> void:
@@ -16,7 +17,18 @@ func _ready() -> void:
 	body_shape.radius = 14.0
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+	_get_shape()
 	_add_look()
+
+
+func _get_shape() -> CollisionShape2D:
+	if shape_node != null and is_instance_valid(shape_node):
+		return shape_node
+	for child in get_children():
+		if child is CollisionShape2D:
+			shape_node = child
+			return shape_node
+	return null
 
 
 func _add_look() -> void:
@@ -57,9 +69,9 @@ func _try_respawn() -> void:
 	depleted = false
 	respawn_at = -1
 	visible = true
-	var shape_node := get_node_or_null("CollisionShape2D")
-	if shape_node:
-		shape_node.disabled = false
+	var shape := _get_shape()
+	if shape:
+		shape.disabled = false
 
 
 func respawn_state() -> Dictionary:
@@ -79,16 +91,17 @@ func apply_respawn_state(state: Dictionary) -> void:
 		return
 	depleted = true
 	visible = false
-	var shape_node := get_node_or_null("CollisionShape2D")
-	if shape_node:
-		shape_node.disabled = true
+	var shape := _get_shape()
+	if shape:
+		shape.disabled = true
 
 
 func _on_body_entered(body: Node) -> void:
 	if body == null or body.name != "Player":
 		return
 	player_near = true
-	var player := body
+	if depleted:
+		return
 	var hint := get_parent().get_node_or_null("OreHint")
 	if hint:
 		hint.visible = true
@@ -154,9 +167,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _mine(player: Node) -> void:
 	depleted = true
 	visible = false
-	var shape_node := get_node_or_null("CollisionShape2D")
-	if shape_node:
-		shape_node.disabled = true
+	player_near = false
+	var hint := get_parent().get_node_or_null("OreHint")
+	if hint:
+		hint.visible = false
+	var shape := _get_shape()
+	if shape:
+		shape.disabled = true
 	respawn_at = int(player.world_minutes()) + respawn_hours * 60
 	var mining_game: CanvasLayer = preload("res://scripts/mining_minigame.gd").new()
 	add_child(mining_game)
