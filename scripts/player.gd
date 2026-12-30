@@ -161,9 +161,13 @@ func try_buy_inn_meal() -> String:
 		return "You need %d coins." % price
 	coins -= price
 	var minutes := int(item.get("heal_minutes", 720))
+	var heal_amount := int(item.get("heal", 0))
+	var heal_percent := int(item.get("heal_percent", 0))
+	if heal_percent > 0:
+		heal_amount = int(round(float(max_health()) * float(heal_percent) / 100.0))
 	heal_effects["meal"] = {
 		"item": "stew",
-		"health": int(item.get("heal", 0)),
+		"health": heal_amount,
 		"magic": int(item.get("magic", 0)),
 		"duration": minutes,
 		"ends": world_minutes() + minutes,
