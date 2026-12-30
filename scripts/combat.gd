@@ -87,6 +87,7 @@ func begin(bandit: Area2D) -> void:
 	enemy.defending = false
 	player.in_combat = true
 	player.advance_minutes(10)
+	player.drain_from_combat()
 	fighting = true
 	outcome_ready = false
 	waiting_for_player = false

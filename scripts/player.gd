@@ -15,9 +15,11 @@ const HUNGER_MAX := 100.0
 const ENERGY_MAX := 100.0
 const HUNGER_DRAIN_HOURS := 48.0
 const ENERGY_DRAIN_HOURS := 24.0
-const EXHAUSTED_STRENGTH_PENALTY := 1
-const EXHAUSTED_SPEED_PENALTY := 2
-const EXHAUSTED_MOVE_MULTIPLIER := 0.75
+const EXHAUSTED_STRENGTH_PENALTY := 2
+const EXHAUSTED_SPEED_PENALTY := 4
+const EXHAUSTED_MOVE_MULTIPLIER := 0.6
+const COMBAT_ENERGY_DRAIN := 4.0
+const COMBAT_HUNGER_DRAIN := 2.0
 const Items = preload("res://scripts/items.gd")
 const DeathRules = preload("res://scripts/death_rules.gd")
 
@@ -600,6 +602,11 @@ func _drain_needs(minutes: int) -> void:
 		return
 	energy = maxf(0.0, energy - float(minutes) * ENERGY_MAX / (ENERGY_DRAIN_HOURS * 60.0))
 	hunger = maxf(0.0, hunger - float(minutes) * HUNGER_MAX / (HUNGER_DRAIN_HOURS * 60.0))
+
+
+func drain_from_combat() -> void:
+	energy = maxf(0.0, energy - COMBAT_ENERGY_DRAIN)
+	hunger = maxf(0.0, hunger - COMBAT_HUNGER_DRAIN)
 
 
 func sleep_hours(hours: int) -> void:
