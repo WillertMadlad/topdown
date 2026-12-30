@@ -168,9 +168,9 @@ func _mine(player: Node) -> void:
 				var log := get_parent().get_node_or_null("Combat")
 				if log and log.has_method("_log"):
 					log._log("Mining level up to %d!" % player.mining_level)
-			var ore_quality := 50
-			var mining_skill_score := mini(int(player.mining_level) * 5, 100)
-			ore_quality = int(round(0.7 * score + 0.3 * mining_skill_score))
+			var skill_per_level: float = preload("res://scripts/items.gd").ore_skill_per_level(drop_id)
+			var mining_skill_score := minf(float(player.mining_level) * skill_per_level, 100.0)
+			var ore_quality := int(round(0.90 * float(score) + 0.30 * mining_skill_score))
 			ore_quality = clampi(ore_quality, 0, 100)
 			var ore_string: String = preload("res://scripts/items.gd").make_item_string(drop_id, ore_quality)
 			player.bag.append(ore_string)

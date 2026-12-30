@@ -209,6 +209,46 @@ const CATALOG := {
 		"bonuses": {},
 		"blurb": "Raw iron from the dungeon.",
 	},
+	"coal_ore": {
+		"name": "Coal Ore",
+		"slot": "",
+		"hands": 0,
+		"price": 14,
+		"bonuses": {},
+		"blurb": "Raw coal from the dungeon.",
+	},
+	"mythril_ore": {
+		"name": "Mythril Ore",
+		"slot": "",
+		"hands": 0,
+		"price": 20,
+		"bonuses": {},
+		"blurb": "Raw mythril from the dungeon.",
+	},
+	"adamant_ore": {
+		"name": "Adamant Ore",
+		"slot": "",
+		"hands": 0,
+		"price": 26,
+		"bonuses": {},
+		"blurb": "Raw adamant from the dungeon.",
+	},
+	"ebony_ore": {
+		"name": "Ebony Ore",
+		"slot": "",
+		"hands": 0,
+		"price": 34,
+		"bonuses": {},
+		"blurb": "Raw ebony from the dungeon.",
+	},
+	"starfall_ore": {
+		"name": "Starfall Ore",
+		"slot": "",
+		"hands": 0,
+		"price": 44,
+		"bonuses": {},
+		"blurb": "Raw starfall from the dungeon.",
+	},
 	"relic": {
 		"name": "Sealed Relic",
 		"slot": "",
@@ -396,6 +436,15 @@ const RECIPES := {
 	},
 }
 
+const ORE_SKILL_PER_LEVEL := {
+	"iron_ore": 5.0,
+	"coal_ore": 4.5,
+	"mythril_ore": 4.0,
+	"adamant_ore": 3.5,
+	"ebony_ore": 3.0,
+	"starfall_ore": 2.5,
+}
+
 const QUALITY_BONUS_TABLE := {
 	"tier_0_name": "Broken",
 	"tier_1_name": "Common",
@@ -555,6 +604,10 @@ static func item_bonuses(item_string: String) -> Dictionary:
 		var quality_bonus := quality_bonus_for(parsed.quality)
 		bonuses[stat] = int(bonuses[stat]) + quality_bonus
 	return bonuses
+
+
+static func ore_skill_per_level(ore_id: String) -> float:
+	return float(ORE_SKILL_PER_LEVEL.get(base_id(ore_id), 5.0))
 
 
 static func quality_tier_name(quality: int) -> String:
