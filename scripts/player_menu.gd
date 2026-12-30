@@ -224,6 +224,7 @@ func _build_menu() -> void:
 	character_scroll = ScrollContainer.new()
 	character_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	character_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	character_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	box.add_child(character_scroll)
 	character_page = VBoxContainer.new()
 	character_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
