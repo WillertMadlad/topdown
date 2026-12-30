@@ -91,6 +91,8 @@ func begin(bandit: Area2D) -> void:
 	outcome_ready = false
 	waiting_for_player = false
 	lines.clear()
+	if player.is_exhausted():
+		_log("You are exhausted. Strength and Speed are lowered.")
 	screen.visible = true
 	_show_commands()
 	_refresh()
@@ -336,6 +338,10 @@ func _finish(result: String) -> void:
 			if drop_id != "":
 				player.bag.append(drop_id)
 				_log("%s drops %s." % [enemy.display_name, Items.display_name(drop_id)])
+			var bonus_drop := str(enemy.get("bonus_drop_id"))
+			if bonus_drop != "" and randf() < float(enemy.get("bonus_drop_chance")):
+				player.bag.append(bonus_drop)
+				_log("%s also drops %s." % [enemy.display_name, Items.display_name(bonus_drop)])
 			status_label.text = "Victory"
 			continue_button.text = "Continue"
 			if int(enemy.respawn_hours) > 0:

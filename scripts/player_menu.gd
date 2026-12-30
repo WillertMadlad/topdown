@@ -19,6 +19,10 @@ var exp_label: Label
 var exp_bar: ProgressBar
 var magic_label: Label
 var magic_bar: ProgressBar
+var energy_label: Label
+var energy_bar: ProgressBar
+var hunger_label: Label
+var hunger_bar: ProgressBar
 var strike_detail: Label
 var mastery_level_label: Label
 var mastery_detail: Label
@@ -144,6 +148,10 @@ func _refresh() -> void:
 	_set_bar(exp_bar, player.experience, player.exp_for_level(player.level))
 	magic_label.text = "Magic  %d / %d" % [player.magic, player.max_magic()]
 	_set_bar(magic_bar, player.magic, player.max_magic())
+	energy_label.text = "Energy  %d / %d%s" % [int(round(player.energy)), int(player.ENERGY_MAX), "  (Exhausted)" if player.is_exhausted() else ""]
+	_set_bar(energy_bar, int(round(player.energy)), int(player.ENERGY_MAX))
+	hunger_label.text = "Hunger  %d / %d" % [int(round(player.hunger)), int(player.HUNGER_MAX)]
+	_set_bar(hunger_bar, int(round(player.hunger)), int(player.HUNGER_MAX))
 	strike_detail.text = "Active. Costs %d Magic. A heavy blow that hits twice as hard." % player.HEAVY_STRIKE_COST
 	mastery_level_label.text = "Level %d" % player.mastery_level
 	mastery_detail.text = "Passive. +%d sword damage. A normal attack grants 1 exp." % player.mastery_level
@@ -215,6 +223,14 @@ func _build_menu() -> void:
 	magic_label = magic_meter.label
 	magic_bar = magic_meter.bar
 	box.add_child(magic_meter.block)
+	var energy_meter := _meter(Color(0.45, 0.78, 0.92))
+	energy_label = energy_meter.label
+	energy_bar = energy_meter.bar
+	box.add_child(energy_meter.block)
+	var hunger_meter := _meter(Color(0.90, 0.62, 0.30))
+	hunger_label = hunger_meter.label
+	hunger_bar = hunger_meter.bar
+	box.add_child(hunger_meter.block)
 
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -457,7 +473,7 @@ func _bag_row(item_string: String, count: int) -> Panel:
 	words.add_child(detail)
 	row.add_child(words)
 	var action := "Equip"
-	if int(item.get("heal", 0)) > 0 or int(item.get("heal_percent", 0)) > 0 or int(item.get("magic", 0)) > 0 or str(item.get("use", "")) != "":
+	if int(item.get("heal", 0)) > 0 or int(item.get("heal_percent", 0)) > 0 or int(item.get("magic", 0)) > 0 or int(item.get("hunger", 0)) > 0 or str(item.get("use", "")) != "":
 		action = "Use"
 	elif str(item.get("slot", "")) == "":
 		action = ""

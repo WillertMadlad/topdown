@@ -11,6 +11,13 @@ const SLEEP_RESTORE := 100
 const RANK_QUESTS_FOR_PROMOTION := 5
 const HOUSE_RENT_PRICE := 1000
 const HOUSE_RENT_DAYS := 7
+const HUNGER_MAX := 100.0
+const ENERGY_MAX := 100.0
+const HUNGER_DRAIN_HOURS := 48.0
+const ENERGY_DRAIN_HOURS := 24.0
+const EXHAUSTED_STRENGTH_PENALTY := 1
+const EXHAUSTED_SPEED_PENALTY := 2
+const EXHAUSTED_MOVE_MULTIPLIER := 0.75
 const Items = preload("res://scripts/items.gd")
 const DeathRules = preload("res://scripts/death_rules.gd")
 
@@ -38,6 +45,8 @@ var day := 1
 var minute_of_day := 8 * 60
 var walk_minutes := 0.0
 var heal_effects := {}
+var hunger := 100.0
+var energy := 100.0
 var coins := 0
 var debt := 0
 var rescuer := ""
@@ -82,11 +91,21 @@ func shield_allowed() -> bool:
 
 
 func combat_strength() -> int:
-	return strength + gear_bonus("strength")
+	var total := strength + gear_bonus("strength")
+	if is_exhausted():
+		total -= EXHAUSTED_STRENGTH_PENALTY
+	return total
 
 
 func combat_speed() -> int:
-	return speed + gear_bonus("speed")
+	var total := speed + gear_bonus("speed")
+	if is_exhausted():
+		total -= EXHAUSTED_SPEED_PENALTY
+	return total
+
+
+func is_exhausted() -> bool:
+	return energy <= 0.0
 
 
 func combat_luck() -> int:
@@ -158,11 +177,14 @@ func try_buy_inn_meal() -> String:
 	var left := meal_minutes_left()
 	if left > 11 * 60:
 		return "You can buy another meal when the timer is 11 hours or less."
-	if health >= max_health():
+	var hunger_gain := int(item.get("hunger", 0))
+	if health >= max_health() and (hunger_gain <= 0 or hunger >= HUNGER_MAX):
 		return "Your health is already full."
 	if coins < price:
 		return "You need %d coins." % price
 	coins -= price
+	if hunger_gain > 0:
+		hunger = minf(HUNGER_MAX, hunger + float(hunger_gain))
 	var minutes := int(item.get("heal_minutes", 720))
 	var heal_amount := int(item.get("heal", 0))
 	var heal_percent := int(item.get("heal_percent", 0))
@@ -363,17 +385,31 @@ func use_from_bag(item_id: String) -> String:
 	if heal_percent > 0:
 		heal = int(round(float(max_health()) * float(heal_percent) / 100.0))
 	var magic_gain := int(item.get("magic", 0))
+	var hunger_gain := int(item.get("hunger", 0))
 	var slot := str(item.get("heal_slot", ""))
-	if heal <= 0 and magic_gain <= 0:
+	if heal <= 0 and magic_gain <= 0 and hunger_gain <= 0:
 		return "That cannot be used."
-	if heal > 0 and magic_gain <= 0 and health >= max_health():
-		return "Your health is already full."
-	if magic_gain > 0 and heal <= 0 and magic >= max_magic():
-		return "Your magic is already full."
+	var useful := false
+	if heal > 0 and health < max_health():
+		useful = true
+	if magic_gain > 0 and magic < max_magic():
+		useful = true
+	if hunger_gain > 0 and hunger < HUNGER_MAX:
+		useful = true
+	if not useful:
+		if heal > 0 and magic_gain <= 0 and hunger_gain <= 0:
+			return "Your health is already full."
+		if magic_gain > 0 and heal <= 0 and hunger_gain <= 0:
+			return "Your magic is already full."
+		if hunger_gain > 0 and heal <= 0 and magic_gain <= 0:
+			return "You are not hungry."
+		return "You don't need that right now."
 	if slot != "" and heal_active(slot):
 		return _heal_busy_text(slot)
 	if not Items.take_from_bag(bag, item_id):
 		return "That is not in your bag."
+	if hunger_gain > 0:
+		hunger = minf(HUNGER_MAX, hunger + float(hunger_gain))
 	var minutes := int(item.get("heal_minutes", 0))
 	if slot == "" or minutes <= 0:
 		if heal > 0:
@@ -555,21 +591,35 @@ func advance_minutes(amount: int) -> void:
 	while minute_of_day >= 24 * 60:
 		minute_of_day -= 24 * 60
 		day += 1
+	_drain_needs(amount)
 	tick_heals()
+
+
+func _drain_needs(minutes: int) -> void:
+	if minutes <= 0:
+		return
+	energy = maxf(0.0, energy - float(minutes) * ENERGY_MAX / (ENERGY_DRAIN_HOURS * 60.0))
+	hunger = maxf(0.0, hunger - float(minutes) * HUNGER_MAX / (HUNGER_DRAIN_HOURS * 60.0))
 
 
 func sleep_hours(hours: int) -> void:
 	advance_minutes(hours * 60)
+	energy = ENERGY_MAX
 	_restore_from_sleep()
 
 
 func sleep_until_morning() -> void:
 	var morning := 6 * 60
+	var elapsed := 0
 	if minute_of_day <= morning:
+		elapsed = morning - minute_of_day
 		minute_of_day = morning
 	else:
+		elapsed = (24 * 60 - minute_of_day) + morning
 		minute_of_day = morning
 		day += 1
+	_drain_needs(elapsed)
+	energy = ENERGY_MAX
 	tick_heals()
 	_restore_from_sleep()
 
@@ -605,7 +655,10 @@ func sky_tint() -> Color:
 
 
 func move_speed() -> float:
-	return 100.0 + float(combat_speed()) * 14.0
+	var value := 100.0 + float(combat_speed()) * 14.0
+	if is_exhausted():
+		value *= EXHAUSTED_MOVE_MULTIPLIER
+	return value
 
 
 func max_health() -> int:

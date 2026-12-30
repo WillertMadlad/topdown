@@ -46,6 +46,7 @@ func wake_from_death(enemy_name: String) -> void:
 	if camera != null:
 		camera.reset_smoothing()
 	player.advance_minutes(int(DeathRules.WAKE_HOURS) * 60)
+	player.energy = player.ENERGY_MAX
 	player.health = maxi(1, int(round(float(player.max_health()) * float(DeathRules.WAKE_HEALTH_PERCENT))))
 	player.rescuer = Rescuers.random_id()
 

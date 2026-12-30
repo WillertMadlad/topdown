@@ -287,8 +287,9 @@ const CATALOG := {
 		"heal_percent": 20,
 		"heal_slot": "food",
 		"heal_minutes": 720,
+		"hunger": 35,
 		"bonuses": {},
-		"blurb": "Restores 20% health over 12 hours.",
+		"blurb": "Restores 20% health over 12 hours and 35 hunger.",
 	},
 	"stew": {
 		"name": "Stew",
@@ -299,8 +300,9 @@ const CATALOG := {
 		"heal_percent": 30,
 		"heal_slot": "meal",
 		"heal_minutes": 720,
+		"hunger": 65,
 		"bonuses": {},
-		"blurb": "Inn meal. Restores 30% health over 12 hours.",
+		"blurb": "Inn meal. Restores 30% health over 12 hours and 65 hunger.",
 	},
 	"ale": {
 		"name": "Ale",
@@ -310,8 +312,9 @@ const CATALOG := {
 		"magic": 15,
 		"heal_slot": "drink",
 		"heal_minutes": 720,
+		"hunger": 10,
 		"bonuses": {},
-		"blurb": "Restores 15 magic over 12 hours.",
+		"blurb": "Restores 15 magic over 12 hours and 10 hunger.",
 	},
 	"cider": {
 		"name": "Cider",
@@ -321,8 +324,18 @@ const CATALOG := {
 		"magic": 30,
 		"heal_slot": "drink",
 		"heal_minutes": 720,
+		"hunger": 15,
 		"bonuses": {},
-		"blurb": "Restores 30 magic over 12 hours.",
+		"blurb": "Restores 30 magic over 12 hours and 15 hunger.",
+	},
+	"dried_meat": {
+		"name": "Dried Meat",
+		"slot": "",
+		"hands": 0,
+		"price": 6,
+		"hunger": 25,
+		"bonuses": {},
+		"blurb": "Chewy goblin meat. Restores 25 hunger.",
 	},
 }
 

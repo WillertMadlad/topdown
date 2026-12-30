@@ -11,6 +11,8 @@ extends Area2D
 @export var aggro_range := 170.0
 @export var respawn_hours := 0
 @export var drop_id := ""
+@export var bonus_drop_id := ""
+@export var bonus_drop_chance := 0.0
 
 var health := 0
 var defending := false

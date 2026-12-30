@@ -22,6 +22,8 @@ hunts = true
 aggro_range = 170.0
 respawn_hours = 24
 drop_id = "goblin_ear"
+bonus_drop_id = "dried_meat"
+bonus_drop_chance = 0.2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_body")

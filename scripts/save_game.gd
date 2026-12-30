@@ -75,6 +75,8 @@ static func save_player(player: Node, slot: int) -> bool:
 		"quests": player.quests,
 		"chest_opened": player.chest_opened,
 		"heal_effects": player.heal_effects,
+		"hunger": player.hunger,
+		"energy": player.energy,
 		"bag": player.bag,
 		"equipped": player.equipped,
 		"enemies": _enemy_states(player),
@@ -126,6 +128,8 @@ static func apply_slot(player: Node, slot: int) -> bool:
 	if typeof(saved_heals) == TYPE_DICTIONARY:
 		player.heal_effects = saved_heals
 	player.tick_heals()
+	player.hunger = clampf(float(data.get("hunger", float(player.HUNGER_MAX))), 0.0, float(player.HUNGER_MAX))
+	player.energy = clampf(float(data.get("energy", float(player.ENERGY_MAX))), 0.0, float(player.ENERGY_MAX))
 	player.inn_room_until = [0, 0, 0]
 	var saved_rooms = data.get("inn_rooms", [])
 	if typeof(saved_rooms) == TYPE_ARRAY:
