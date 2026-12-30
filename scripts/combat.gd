@@ -10,7 +10,7 @@ const CRIT_MULTIPLIER := 1.5
 const GUARD_MULTIPLIER := 0.5
 const SPEED_FOLLOW_UP_MARGIN := 2.0
 const SPEED_FOLLOW_UP_PER_POINT := 0.05
-const SPEED_FOLLOW_UP_MAX_CHANCE := 0.5
+const SPEED_FOLLOW_UP_MAX_CHANCE := 0.95
 const SPEED_FOLLOW_UP_POWER := 0.5
 const Items = preload("res://scripts/items.gd")
 
