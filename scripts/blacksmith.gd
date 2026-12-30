@@ -4,14 +4,15 @@ const Items = preload("res://scripts/items.gd")
 
 var player_near := false
 var choosing := false
-var craft_page := "recipes"
+var craft_page := "bone"
 var player: Node
 var prompt: CanvasLayer
 var hint: Label
 var coins_label: Label
 var status_label: Label
 var list_box: VBoxContainer
-var recipes_tab: Button
+var bone_tab: Button
+var iron_tab: Button
 var cancel_button: Button
 var smithing_minigame: CanvasLayer
 var pending_recipe_id: String
@@ -96,12 +97,19 @@ func _set_choosing(show_choices: bool) -> void:
 	player.in_combat = show_choices
 	get_tree().paused = show_choices
 	if show_choices:
-		craft_page = "recipes"
+		craft_page = "bone"
 		_refresh()
+
+
+func _show_page(page: String) -> void:
+	craft_page = page
+	_refresh()
 
 
 func _refresh() -> void:
 	coins_label.text = "%d coins" % int(player.coins)
+	_style_tab(bone_tab, craft_page == "bone")
+	_style_tab(iron_tab, craft_page == "iron")
 	for child in list_box.get_children():
 		child.free()
 
@@ -112,6 +120,8 @@ func _refresh() -> void:
 
 	for recipe_id in Items.RECIPES.keys():
 		var recipe: Dictionary = Items.RECIPES[recipe_id]
+		if str(recipe.get("category", "bone")) != craft_page:
+			continue
 		var result_item := Items.get_item(str(recipe.result))
 		var base_item := Items.get_item(str(recipe.base_item))
 		var can_craft := true
@@ -338,9 +348,12 @@ func _build_prompt() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 10)
-	recipes_tab = _tab("Recipes")
-	recipes_tab.disabled = true
-	tabs.add_child(recipes_tab)
+	bone_tab = _tab("Bone")
+	iron_tab = _tab("Iron")
+	bone_tab.pressed.connect(func() -> void: _show_page("bone"))
+	iron_tab.pressed.connect(func() -> void: _show_page("iron"))
+	tabs.add_child(bone_tab)
+	tabs.add_child(iron_tab)
 	box.add_child(tabs)
 
 	var scroll := ScrollContainer.new()

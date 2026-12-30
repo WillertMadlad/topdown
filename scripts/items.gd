@@ -105,21 +105,61 @@ const CATALOG := {
 		"bonuses": {"defence": 2},
 		"blurb": "+2 Defence",
 	},
-	"reinforced_sword": {
-		"name": "Reinforced Sword",
+	"bone_sword": {
+		"name": "Bone Sword",
 		"slot": "weapon",
 		"hands": 1,
 		"price": 0,
 		"bonuses": {"strength": 6},
 		"blurb": "One-hand. +6 Strength",
 	},
-	"forged_greatsword": {
-		"name": "Forged Greatsword",
+	"bone_greatsword": {
+		"name": "Bone Greatsword",
 		"slot": "weapon",
 		"hands": 2,
 		"price": 0,
 		"bonuses": {"strength": 8},
 		"blurb": "Two-hand. +8 Strength",
+	},
+	"iron_helm": {
+		"name": "Iron Helm",
+		"slot": "helm",
+		"hands": 0,
+		"price": 0,
+		"bonuses": {"defence": 6},
+		"blurb": "+6 Defence",
+	},
+	"iron_tower_shield": {
+		"name": "Iron Tower Shield",
+		"slot": "shield",
+		"hands": 0,
+		"price": 0,
+		"bonuses": {"defence": 8},
+		"blurb": "+8 Defence",
+	},
+	"iron_boots": {
+		"name": "Iron Boots",
+		"slot": "boots",
+		"hands": 0,
+		"price": 0,
+		"bonuses": {"defence": 4},
+		"blurb": "+4 Defence",
+	},
+	"iron_longsword": {
+		"name": "Iron Longsword",
+		"slot": "weapon",
+		"hands": 1,
+		"price": 0,
+		"bonuses": {"strength": 9},
+		"blurb": "One-hand. +9 Strength",
+	},
+	"iron_greatsword": {
+		"name": "Iron Greatsword",
+		"slot": "weapon",
+		"hands": 2,
+		"price": 0,
+		"bonuses": {"strength": 12},
+		"blurb": "Two-hand. +12 Strength",
 	},
 	"bandit_knife": {
 		"name": "Bandit Knife",
@@ -265,6 +305,7 @@ const DROP_IDS := ["bandage", "bandage", "bandit_knife", "torn_cloak"]
 
 const RECIPES := {
 	"bone_helm": {
+		"category": "bone",
 		"base_item": "leather_helm",
 		"result": "bone_helm",
 		"cost": 15,
@@ -273,6 +314,7 @@ const RECIPES := {
 		"base_value": 3,
 	},
 	"bone_shield": {
+		"category": "bone",
 		"base_item": "round_shield",
 		"result": "bone_shield",
 		"cost": 25,
@@ -281,6 +323,7 @@ const RECIPES := {
 		"base_value": 5,
 	},
 	"goblin_boots": {
+		"category": "bone",
 		"base_item": "leather_boots",
 		"result": "goblin_boots",
 		"cost": 10,
@@ -288,21 +331,68 @@ const RECIPES := {
 		"stat": "defence",
 		"base_value": 2,
 	},
-	"reinforced_sword": {
+	"bone_sword": {
+		"category": "bone",
 		"base_item": "iron_sword",
-		"result": "reinforced_sword",
+		"result": "bone_sword",
 		"cost": 40,
-		"materials": {"iron_ore": 3, "bone": 2},
+		"materials": {"bone": 5},
 		"stat": "strength",
 		"base_value": 6,
 	},
-	"forged_greatsword": {
+	"bone_greatsword": {
+		"category": "bone",
 		"base_item": "greatsword",
-		"result": "forged_greatsword",
+		"result": "bone_greatsword",
 		"cost": 60,
-		"materials": {"iron_ore": 5},
+		"materials": {"bone": 5},
 		"stat": "strength",
 		"base_value": 8,
+	},
+	"iron_helm": {
+		"category": "iron",
+		"base_item": "bone_helm",
+		"result": "iron_helm",
+		"cost": 40,
+		"materials": {"iron_ore": 3},
+		"stat": "defence",
+		"base_value": 6,
+	},
+	"iron_tower_shield": {
+		"category": "iron",
+		"base_item": "bone_shield",
+		"result": "iron_tower_shield",
+		"cost": 60,
+		"materials": {"iron_ore": 5},
+		"stat": "defence",
+		"base_value": 8,
+	},
+	"iron_boots": {
+		"category": "iron",
+		"base_item": "goblin_boots",
+		"result": "iron_boots",
+		"cost": 25,
+		"materials": {"iron_ore": 2},
+		"stat": "defence",
+		"base_value": 4,
+	},
+	"iron_longsword": {
+		"category": "iron",
+		"base_item": "bone_sword",
+		"result": "iron_longsword",
+		"cost": 70,
+		"materials": {"iron_ore": 3},
+		"stat": "strength",
+		"base_value": 9,
+	},
+	"iron_greatsword": {
+		"category": "iron",
+		"base_item": "bone_greatsword",
+		"result": "iron_greatsword",
+		"cost": 90,
+		"materials": {"iron_ore": 5},
+		"stat": "strength",
+		"base_value": 12,
 	},
 }
 
@@ -348,11 +438,20 @@ static func random_drop() -> String:
 	return DROP_IDS[randi() % DROP_IDS.size()]
 
 
+const ITEM_ALIASES := {
+	"reinforced_sword": "bone_sword",
+	"forged_greatsword": "bone_greatsword",
+}
+
+
 static func base_id(item_string: String) -> String:
 	var parts := item_string.split("#")
+	var id := str(item_string)
 	if parts.size() > 1:
-		return str(parts[0])
-	return str(item_string)
+		id = str(parts[0])
+	if ITEM_ALIASES.has(id):
+		return str(ITEM_ALIASES[id])
+	return id
 
 
 static func quality(item_string: String) -> int:
