@@ -33,6 +33,7 @@ var blacksmith_detail: Label
 var blacksmith_bar: ProgressBar
 var character_page: VBoxContainer
 var character_scroll: ScrollContainer
+var character_margin: MarginContainer
 var active_skills_toggle: Button
 var passive_skills_toggle: Button
 var active_skills_list: VBoxContainer
@@ -226,6 +227,9 @@ func _build_menu() -> void:
 	character_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	character_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	box.add_child(character_scroll)
+	character_margin = MarginContainer.new()
+	character_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	character_scroll.add_child(character_margin)
 	character_page = VBoxContainer.new()
 	character_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	character_page.add_theme_constant_override("separation", 14)
@@ -285,7 +289,8 @@ func _build_menu() -> void:
 		"blacksmith"
 	))
 	character_page.add_child(passive_skills_list)
-	character_scroll.add_child(character_page)
+	character_margin.add_child(character_page)
+	_update_character_scroll()
 
 	equipment_page = VBoxContainer.new()
 	equipment_page.add_theme_constant_override("separation", 8)
@@ -571,6 +576,13 @@ func _toggle_skill_group(group_name: String) -> void:
 		passive_skills_open = not passive_skills_open
 		passive_skills_list.visible = passive_skills_open
 		passive_skills_toggle.text = _skill_group_text("Passive Skills", passive_skills_open)
+		_update_character_scroll()
+
+
+func _update_character_scroll() -> void:
+	var show_scroll := passive_skills_open
+	character_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS if show_scroll else ScrollContainer.SCROLL_MODE_DISABLED
+	character_margin.add_theme_constant_override("margin_right", 0 if show_scroll else 8)
 
 
 func _set_bar(bar: ProgressBar, current: int, maximum: int) -> void:
