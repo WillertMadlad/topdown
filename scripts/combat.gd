@@ -8,6 +8,10 @@ const FLEE_PER_LUCK := 0.02
 const DAMAGE_SPREAD := 3
 const CRIT_MULTIPLIER := 1.5
 const GUARD_MULTIPLIER := 0.5
+const SPEED_FOLLOW_UP_MARGIN := 2.0
+const SPEED_FOLLOW_UP_PER_POINT := 0.05
+const SPEED_FOLLOW_UP_MAX_CHANCE := 0.5
+const SPEED_FOLLOW_UP_POWER := 0.5
 const Items = preload("res://scripts/items.gd")
 
 signal action_chosen(action: String)
@@ -141,6 +145,7 @@ func _run() -> void:
 					return
 			elif action == "attack":
 				_strike(player, enemy, true, false)
+				_try_speed_follow_up()
 				_add_mastery_exp()
 			elif action == "heavy":
 				player.magic -= player.HEAVY_STRIKE_COST
@@ -241,9 +246,26 @@ func _add_armor_exp() -> void:
 	_refresh()
 
 
-func _strike(attacker: Node, defender: Node, player_attacking: bool, heavy: bool = false) -> void:
+func _speed_follow_up_chance() -> float:
+	var diff := float(_power(player, "speed")) - float(enemy.speed)
+	if diff < SPEED_FOLLOW_UP_MARGIN:
+		return 0.0
+	return clampf(diff * SPEED_FOLLOW_UP_PER_POINT, 0.0, SPEED_FOLLOW_UP_MAX_CHANCE)
+
+
+func _try_speed_follow_up() -> void:
+	if enemy == null or int(enemy.health) <= 0:
+		return
+	var chance := _speed_follow_up_chance()
+	if chance <= 0.0 or randf() >= chance:
+		return
+	_log("Your Speed gives you a follow-up strike!")
+	_strike(player, enemy, true, false, SPEED_FOLLOW_UP_POWER)
+
+
+func _strike(attacker: Node, defender: Node, player_attacking: bool, heavy: bool = false, power_scale: float = 1.0) -> void:
 	var bonus := 0
-	var power := 1.0
+	var power := power_scale
 	if player_attacking:
 		bonus = int(player.mastery_level)
 		if heavy:
