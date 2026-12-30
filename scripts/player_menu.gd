@@ -123,11 +123,11 @@ func _refresh() -> void:
 	value_labels["speed"].text = _stat_text(player.speed, player.gear_bonus("speed"))
 	value_labels["vitality"].text = _stat_text(player.vitality, player.gear_bonus("vitality"))
 	value_labels["luck"].text = _stat_text(player.luck, player.gear_bonus("luck"))
-	detail_labels["strength"].text = "Adds to attack damage. +2 each level."
-	detail_labels["speed"].text = "Movement %d. Higher acts first. +2 each level." % int(player.move_speed())
-	detail_labels["vitality"].text = "Health %d / %d. +2 each level." % [player.health, player.max_health()]
+	detail_labels["strength"].text = "Adds to attack damage."
+	detail_labels["speed"].text = "Movement %d. Higher acts first." % int(player.move_speed())
+	detail_labels["vitality"].text = "Health %d / %d." % [player.health, player.max_health()]
 	detail_labels["luck"].text = "Critical hits, dodges, and escape. +1 every 5 levels."
-	defence_label.text = "Defence %d, reduces damage by %d. A hit still deals at least 1." % [player.defence_value(), player.defence_reduction()]
+	defence_label.text = "Defence %d." % player.defence_value()
 	heal_label.text = str(player.heal_status_text())
 	heal_label.visible = heal_label.text != ""
 	level_label.text = "Level %d     %d coins" % [player.level, player.coins]
