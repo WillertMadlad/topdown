@@ -32,6 +32,13 @@ var blacksmith_level_label: Label
 var blacksmith_detail: Label
 var blacksmith_bar: ProgressBar
 var character_page: VBoxContainer
+var character_scroll: ScrollContainer
+var active_skills_toggle: Button
+var passive_skills_toggle: Button
+var active_skills_list: VBoxContainer
+var passive_skills_list: VBoxContainer
+var active_skills_open := true
+var passive_skills_open := true
 var equipment_page: VBoxContainer
 var bag_page: VBoxContainer
 var bag_list: VBoxContainer
@@ -214,7 +221,12 @@ func _build_menu() -> void:
 	tabs.add_child(bag_tab)
 	box.add_child(tabs)
 
+	character_scroll = ScrollContainer.new()
+	character_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	character_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(character_scroll)
 	character_page = VBoxContainer.new()
+	character_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	character_page.add_theme_constant_override("separation", 14)
 	character_page.add_child(_section_label("Attributes"))
 	for stat in STATS:
@@ -230,35 +242,49 @@ func _build_menu() -> void:
 	heal_label.add_theme_color_override("font_color", Color(0.62, 0.82, 0.62))
 	character_page.add_child(heal_label)
 	character_page.add_child(_section_label("Skills"))
-	character_page.add_child(_skill_block(
+	active_skills_toggle = _skill_group_header("Active Skills", active_skills_open)
+	active_skills_toggle.pressed.connect(func() -> void: _toggle_skill_group("active"))
+	character_page.add_child(active_skills_toggle)
+	active_skills_list = VBoxContainer.new()
+	active_skills_list.add_theme_constant_override("separation", 10)
+	active_skills_list.visible = active_skills_open
+	active_skills_list.add_child(_skill_block(
 		"Heavy Sword Strike",
 		Color(0.91, 0.46, 0.32),
 		true
 	))
-	character_page.add_child(_skill_block(
+	character_page.add_child(active_skills_list)
+	passive_skills_toggle = _skill_group_header("Passive Skills", passive_skills_open)
+	passive_skills_toggle.pressed.connect(func() -> void: _toggle_skill_group("passive"))
+	character_page.add_child(passive_skills_toggle)
+	passive_skills_list = VBoxContainer.new()
+	passive_skills_list.add_theme_constant_override("separation", 10)
+	passive_skills_list.visible = passive_skills_open
+	passive_skills_list.add_child(_skill_block(
 		"Sword Mastery",
 		Color(0.55, 0.78, 0.95),
 		false
 	))
-	character_page.add_child(_skill_block(
+	passive_skills_list.add_child(_skill_block(
 		"Armor Mastery",
 		Color(0.62, 0.74, 0.86),
 		false,
 		"armor"
 	))
-	character_page.add_child(_skill_block(
+	passive_skills_list.add_child(_skill_block(
 		"Mining",
 		Color(0.93, 0.78, 0.35),
 		false,
 		"mining"
 	))
-	character_page.add_child(_skill_block(
+	passive_skills_list.add_child(_skill_block(
 		"Blacksmithing",
 		Color(0.85, 0.45, 0.25),
 		false,
 		"blacksmith"
 	))
-	box.add_child(character_page)
+	character_page.add_child(passive_skills_list)
+	character_scroll.add_child(character_page)
 
 	equipment_page = VBoxContainer.new()
 	equipment_page.add_theme_constant_override("separation", 8)
@@ -300,7 +326,7 @@ func _build_menu() -> void:
 
 
 func _show_page(page: String) -> void:
-	character_page.visible = page == "character"
+	character_scroll.visible = page == "character"
 	equipment_page.visible = page == "equipment"
 	bag_page.visible = page == "bag"
 	_style_tab(character_tab, page == "character")
@@ -508,6 +534,42 @@ func _centered_label(text: String, font_size: int, color: Color) -> Label:
 func _section_label(text: String) -> Label:
 	var label := _centered_label(text, 15, Color(0.72, 0.72, 0.76))
 	return label
+
+
+func _skill_group_text(title: String, open: bool) -> String:
+	return "%s  %s" % ["[-]" if open else "[+]", title]
+
+
+func _skill_group_header(title: String, open: bool) -> Button:
+	var header := Button.new()
+	header.text = _skill_group_text(title, open)
+	header.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	header.focus_mode = Control.FOCUS_NONE
+	header.custom_minimum_size = Vector2(0, 30)
+	header.add_theme_font_size_override("font_size", 16)
+	header.add_theme_color_override("font_color", Color(0.88, 0.82, 0.62))
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.16, 0.16, 0.20)
+	style.border_color = Color(0.42, 0.38, 0.30)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	header.add_theme_stylebox_override("normal", style)
+	header.add_theme_stylebox_override("hover", style)
+	header.add_theme_stylebox_override("pressed", style)
+	return header
+
+
+func _toggle_skill_group(group_name: String) -> void:
+	if group_name == "active":
+		active_skills_open = not active_skills_open
+		active_skills_list.visible = active_skills_open
+		active_skills_toggle.text = _skill_group_text("Active Skills", active_skills_open)
+	else:
+		passive_skills_open = not passive_skills_open
+		passive_skills_list.visible = passive_skills_open
+		passive_skills_toggle.text = _skill_group_text("Passive Skills", passive_skills_open)
 
 
 func _set_bar(bar: ProgressBar, current: int, maximum: int) -> void:
