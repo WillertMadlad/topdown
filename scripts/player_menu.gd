@@ -126,7 +126,7 @@ func _refresh() -> void:
 	detail_labels["strength"].text = "Adds to attack damage."
 	detail_labels["speed"].text = "Movement %d. Higher acts first." % int(player.move_speed())
 	detail_labels["vitality"].text = "Health %d / %d." % [player.health, player.max_health()]
-	detail_labels["luck"].text = "Critical hits, dodges, and escape. +1 every 5 levels."
+	detail_labels["luck"].text = "Critical hits, dodges, and escape."
 	defence_label.text = "Defence %d." % player.defence_value()
 	heal_label.text = str(player.heal_status_text())
 	heal_label.visible = heal_label.text != ""
