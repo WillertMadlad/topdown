@@ -457,7 +457,7 @@ func _bag_row(item_string: String, count: int) -> Panel:
 	words.add_child(detail)
 	row.add_child(words)
 	var action := "Equip"
-	if int(item.get("heal", 0)) > 0 or int(item.get("magic", 0)) > 0 or str(item.get("use", "")) != "":
+	if int(item.get("heal", 0)) > 0 or int(item.get("heal_percent", 0)) > 0 or int(item.get("magic", 0)) > 0 or str(item.get("use", "")) != "":
 		action = "Use"
 	elif str(item.get("slot", "")) == "":
 		action = ""

@@ -356,6 +356,9 @@ func use_from_bag(item_id: String) -> String:
 		global_position = Vector2(-900, 560)
 		return "The dungeon exit takes you outside."
 	var heal := int(item.get("heal", 0))
+	var heal_percent := int(item.get("heal_percent", 0))
+	if heal_percent > 0:
+		heal = int(round(float(max_health()) * float(heal_percent) / 100.0))
 	var magic_gain := int(item.get("magic", 0))
 	var slot := str(item.get("heal_slot", ""))
 	if heal <= 0 and magic_gain <= 0:
