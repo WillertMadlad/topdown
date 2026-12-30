@@ -118,6 +118,13 @@ func _refresh() -> void:
 				detail = "Open for %d more hours." % int(player.room_hours_left(room_index))
 				action = "Rented"
 			list_box.add_child(_room_row(title, detail, action, room_index))
+		var house_detail := "A house on the road. %d coins for %d days." % [int(player.HOUSE_RENT_PRICE), int(player.HOUSE_RENT_DAYS)]
+		var house_action := "Rent"
+		if player.house_is_rented():
+			var days := int(player.house_days_left())
+			house_detail = "Yours for %d more %s." % [days, "day" if days == 1 else "days"]
+			house_action = "Rented"
+		list_box.add_child(_house_row("House", house_detail, house_action))
 		return
 	for item_id in Items.INN_IDS:
 		var item := Items.get_item(item_id)
@@ -137,6 +144,11 @@ func _buy_meal() -> void:
 
 func _rent(room_index: int) -> void:
 	status_label.text = str(player.rent_inn_room(room_index))
+	_refresh()
+
+
+func _rent_house() -> void:
+	status_label.text = str(player.rent_house())
 	_refresh()
 
 
@@ -369,6 +381,49 @@ func _room_row(title: String, detail: String, action_name: String, room_index: i
 	if action_name == "Rent":
 		var chosen := room_index
 		button.pressed.connect(func() -> void: _rent(chosen))
+	row.add_child(button)
+	return slot
+
+
+func _house_row(title: String, detail: String, action_name: String) -> Panel:
+	var slot := Panel.new()
+	slot.custom_minimum_size = Vector2(0, 64)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.14, 0.15, 0.18)
+	style.border_color = Color(0.45, 0.4, 0.28)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	slot.add_theme_stylebox_override("panel", style)
+
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 12.0
+	row.offset_top = 6.0
+	row.offset_right = -12.0
+	row.offset_bottom = -6.0
+	row.add_theme_constant_override("separation", 10)
+	slot.add_child(row)
+
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name := Label.new()
+	name.text = title
+	name.add_theme_font_size_override("font_size", 16)
+	name.add_theme_color_override("font_color", Color(0.93, 0.86, 0.62))
+	words.add_child(name)
+	var blurb := Label.new()
+	blurb.text = detail
+	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	blurb.add_theme_font_size_override("font_size", 13)
+	blurb.add_theme_color_override("font_color", Color(0.72, 0.72, 0.76))
+	words.add_child(blurb)
+	row.add_child(words)
+
+	var button := _tab(action_name)
+	button.custom_minimum_size = Vector2(84, 36)
+	button.disabled = action_name != "Rent"
+	if action_name == "Rent":
+		button.pressed.connect(func() -> void: _rent_house())
 	row.add_child(button)
 	return slot
 

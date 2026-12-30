@@ -651,6 +651,7 @@ func _add_bed() -> void:
 	shape_node.shape = shape
 	bed.add_child(shape_node)
 	bed.set_script(load("res://scripts/bed.gd"))
+	bed.set("requires_house_rent", true)
 	add_child(bed)
 
 

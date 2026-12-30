@@ -9,6 +9,8 @@ const VICTORY_EXP := 50
 const WALK_SCREEN_MINUTES := 10.0
 const SLEEP_RESTORE := 100
 const RANK_QUESTS_FOR_PROMOTION := 5
+const HOUSE_RENT_PRICE := 1000
+const HOUSE_RENT_DAYS := 7
 const Items = preload("res://scripts/items.gd")
 const DeathRules = preload("res://scripts/death_rules.gd")
 
@@ -40,6 +42,7 @@ var coins := 0
 var debt := 0
 var rescuer := ""
 var inn_room_until: Array = [0, 0, 0]
+var house_until := 0
 var hunt_turnins := 0
 var relic_turnins := 0
 var quests := {"relic": "none"}
@@ -414,6 +417,34 @@ func rent_inn_room(room_index: int) -> String:
 	coins -= ROOM_PRICE
 	inn_room_until[room_index] = world_minutes() + 24 * 60
 	return "You rented room %d for 24 hours." % (room_index + 1)
+
+
+func house_is_rented() -> bool:
+	return int(house_until) > world_minutes()
+
+
+func house_minutes_left() -> int:
+	if not house_is_rented():
+		return 0
+	return int(house_until) - world_minutes()
+
+
+func house_days_left() -> int:
+	var left := house_minutes_left()
+	if left <= 0:
+		return 0
+	return int(ceil(float(left) / 1440.0))
+
+
+func rent_house() -> String:
+	if house_is_rented():
+		var days := house_days_left()
+		return "The house is already yours for %d more %s." % [days, "day" if days == 1 else "days"]
+	if coins < HOUSE_RENT_PRICE:
+		return "Renting the house costs %d coins for %d days." % [HOUSE_RENT_PRICE, HOUSE_RENT_DAYS]
+	coins -= HOUSE_RENT_PRICE
+	house_until = world_minutes() + HOUSE_RENT_DAYS * 24 * 60
+	return "You rented the house for %d days." % HOUSE_RENT_DAYS
 
 
 func collect_spoils() -> Dictionary:

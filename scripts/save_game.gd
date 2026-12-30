@@ -67,6 +67,7 @@ static func save_player(player: Node, slot: int) -> bool:
 		"debt": player.debt,
 		"rescuer": player.rescuer,
 		"inn_rooms": player.inn_room_until,
+		"house_until": player.house_until,
 		"guild_rank": player.guild_rank,
 		"rank_quests": player.rank_quests,
 		"hunt_turnins": player.hunt_turnins,
@@ -130,6 +131,7 @@ static func apply_slot(player: Node, slot: int) -> bool:
 	if typeof(saved_rooms) == TYPE_ARRAY:
 		for room_index in range(mini(3, saved_rooms.size())):
 			player.inn_room_until[room_index] = int(saved_rooms[room_index])
+	player.house_until = int(data.get("house_until", 0))
 	player.bag.clear()
 	for item_id in data.get("bag", []):
 		player.bag.append(str(item_id))

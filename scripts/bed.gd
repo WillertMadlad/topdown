@@ -1,10 +1,15 @@
 extends Area2D
 
+@export var requires_house_rent := false
+
 var player_near := false
 var choosing := false
 var player: Node
 var prompt: CanvasLayer
 var hint: Label
+var rest_label: Label
+var sleep_hours_button: Button
+var sleep_morning_button: Button
 
 
 func _ready() -> void:
@@ -36,6 +41,9 @@ func _on_body_entered(body: Node) -> void:
 	if body == player:
 		player_near = true
 		hint.position = global_position + Vector2(-28, -46)
+		hint.text = "E  Sleep"
+		if requires_house_rent and not player.house_is_rented():
+			hint.text = "E  House (locked)"
 		hint.visible = not choosing
 
 
@@ -71,11 +79,17 @@ func _blocked() -> bool:
 
 
 func _sleep_hours() -> void:
+	if requires_house_rent and not player.house_is_rented():
+		_set_choosing(false)
+		return
 	player.sleep_hours(8)
 	_set_choosing(false)
 
 
 func _sleep_until_morning() -> void:
+	if requires_house_rent and not player.house_is_rented():
+		_set_choosing(false)
+		return
 	player.sleep_until_morning()
 	_set_choosing(false)
 
@@ -86,6 +100,18 @@ func _set_choosing(show_choices: bool) -> void:
 	hint.visible = player_near and not show_choices
 	player.in_combat = show_choices
 	get_tree().paused = show_choices
+	if show_choices:
+		_refresh()
+
+
+func _refresh() -> void:
+	var locked: bool = requires_house_rent and not player.house_is_rented()
+	if locked:
+		rest_label.text = "The house is locked. Rent it from the Inn: %d coins for %d days." % [int(player.HOUSE_RENT_PRICE), int(player.HOUSE_RENT_DAYS)]
+	else:
+		rest_label.text = "Restores 100 health and 100 magic."
+	sleep_hours_button.disabled = locked
+	sleep_morning_button.disabled = locked
 
 
 func _build_prompt() -> void:
@@ -140,20 +166,20 @@ func _build_prompt() -> void:
 	title.add_theme_color_override("font_color", Color(0.96, 0.88, 0.58))
 	box.add_child(title)
 
-	var rest := Label.new()
-	rest.text = "Restores 100 health and 100 magic."
-	rest.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rest.add_theme_font_size_override("font_size", 14)
-	rest.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
-	box.add_child(rest)
+	rest_label = Label.new()
+	rest_label.text = "Restores 100 health and 100 magic."
+	rest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rest_label.add_theme_font_size_override("font_size", 14)
+	rest_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
+	box.add_child(rest_label)
 
-	var eight := _choice("Sleep 8 hours")
-	eight.pressed.connect(_sleep_hours)
-	box.add_child(eight)
-	var morning := _choice("Sleep until 6 AM")
-	morning.pressed.connect(_sleep_until_morning)
-	box.add_child(morning)
+	sleep_hours_button = _choice("Sleep 8 hours")
+	sleep_hours_button.pressed.connect(_sleep_hours)
+	box.add_child(sleep_hours_button)
+	sleep_morning_button = _choice("Sleep until 6 AM")
+	sleep_morning_button.pressed.connect(_sleep_until_morning)
+	box.add_child(sleep_morning_button)
 	var cancel := _choice("Cancel")
 	cancel.pressed.connect(func() -> void: _set_choosing(false))
 	box.add_child(cancel)
