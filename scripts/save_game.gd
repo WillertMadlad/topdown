@@ -33,8 +33,12 @@ static func summary(slot: int) -> String:
 	var minute := int(data.get("minute_of_day", 8 * 60))
 	var hour := int(minute / 60)
 	var mins := minute % 60
-	return "Slot %d    Lv %d   Day %d  %02d:%02d" % [
+	var hero := str(data.get("player_name", ""))
+	if hero == "":
+		hero = "Hero"
+	return "Slot %d   %s   Lv %d   Day %d  %02d:%02d" % [
 		slot,
+		hero,
 		int(data.get("level", 1)),
 		int(data.get("day", 1)),
 		hour,
