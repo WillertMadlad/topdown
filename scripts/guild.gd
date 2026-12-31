@@ -198,9 +198,9 @@ func _build_prompt() -> void:
 
 	var panel := Panel.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -260.0
+	panel.offset_left = 300.0
 	panel.offset_top = -280.0
-	panel.offset_right = 260.0
+	panel.offset_right = 820.0
 	panel.offset_bottom = 280.0
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.10, 0.11, 0.14, 0.98)
