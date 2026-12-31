@@ -590,6 +590,35 @@ func _add_house() -> void:
 	_add_plant(Vector2(690, 108))
 	_add_patch(Rect2(700, 132, 28, 10), Color(0.42, 0.28, 0.18))
 	_add_patch(Rect2(704, 128, 20, 6), Color(0.62, 0.58, 0.50))
+	var door := StaticBody2D.new()
+	door.name = "HouseDoor"
+	door.position = Vector2(664, 177)
+	door.set_script(load("res://scripts/house_door.gd"))
+	var door_shape := CollisionShape2D.new()
+	door_shape.name = "CollisionShape2D"
+	var door_rect := RectangleShape2D.new()
+	door_rect.size = Vector2(48, 18)
+	door_shape.shape = door_rect
+	door.add_child(door_shape)
+	var visual := Polygon2D.new()
+	visual.name = "Visual"
+	visual.color = Color(0.36, 0.20, 0.12)
+	visual.polygon = PackedVector2Array([
+		Vector2(-24, -9), Vector2(24, -9), Vector2(24, 9), Vector2(-24, 9),
+	])
+	door.add_child(visual)
+	var sensor := Area2D.new()
+	sensor.name = "InsideSensor"
+	sensor.position = Vector2(0, -67)
+	sensor.collision_layer = 0
+	sensor.collision_mask = 1
+	var sensor_shape := CollisionShape2D.new()
+	var sensor_rect := RectangleShape2D.new()
+	sensor_rect.size = Vector2(196, 140)
+	sensor_shape.shape = sensor_rect
+	sensor.add_child(sensor_shape)
+	door.add_child(sensor)
+	add_child(door)
 
 
 func _add_meadow() -> void:

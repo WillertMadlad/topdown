@@ -198,10 +198,11 @@ func _build_prompt() -> void:
 
 	var panel := Panel.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -260.0
-	panel.offset_top = -280.0
-	panel.offset_right = 260.0
-	panel.offset_bottom = 280.0
+	panel.offset_left = -215.0
+	panel.offset_top = -215.0
+	panel.offset_right = 215.0
+	panel.offset_bottom = 215.0
+	panel.clip_contents = true
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.10, 0.11, 0.14, 0.98)
 	style.border_color = Color(0.85, 0.72, 0.38)
@@ -212,44 +213,44 @@ func _build_prompt() -> void:
 
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 24.0
-	box.offset_top = 18.0
-	box.offset_right = -24.0
-	box.offset_bottom = -18.0
-	box.add_theme_constant_override("separation", 12)
+	box.offset_left = 16.0
+	box.offset_top = 10.0
+	box.offset_right = -16.0
+	box.offset_bottom = -10.0
+	box.add_theme_constant_override("separation", 7)
 	panel.add_child(box)
 
 	var title := Label.new()
 	title.text = "Guild"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color(0.96, 0.88, 0.58))
 	box.add_child(title)
 
 	rank_label = Label.new()
 	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rank_label.add_theme_font_size_override("font_size", 18)
+	rank_label.add_theme_font_size_override("font_size", 15)
 	rank_label.add_theme_color_override("font_color", Color(0.93, 0.78, 0.35))
 	box.add_child(rank_label)
 
 	note_label = Label.new()
 	note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note_label.add_theme_font_size_override("font_size", 16)
+	note_label.add_theme_font_size_override("font_size", 13)
 	note_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
 	box.add_child(note_label)
 
 	debt_label = Label.new()
 	debt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	debt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	debt_label.add_theme_font_size_override("font_size", 16)
+	debt_label.add_theme_font_size_override("font_size", 13)
 	debt_label.add_theme_color_override("font_color", Color(0.93, 0.74, 0.42))
 	box.add_child(debt_label)
 
 	pay_button = Button.new()
 	pay_button.focus_mode = Control.FOCUS_NONE
-	pay_button.custom_minimum_size = Vector2(0, 40)
-	pay_button.add_theme_font_size_override("font_size", 17)
+	pay_button.custom_minimum_size = Vector2(0, 30)
+	pay_button.add_theme_font_size_override("font_size", 14)
 	pay_button.pressed.connect(_pay_debt)
 	box.add_child(pay_button)
 
@@ -260,66 +261,66 @@ func _build_prompt() -> void:
 	var quests_tab := Button.new()
 	quests_tab.text = "Quests"
 	quests_tab.focus_mode = Control.FOCUS_NONE
-	quests_tab.custom_minimum_size = Vector2(0, 40)
-	quests_tab.add_theme_font_size_override("font_size", 18)
+	quests_tab.custom_minimum_size = Vector2(0, 30)
+	quests_tab.add_theme_font_size_override("font_size", 15)
 	quests_tab.pressed.connect(func() -> void: _set_tab(true))
 	tabs.add_child(quests_tab)
 
 	var board_tab := Button.new()
 	board_tab.text = "Board"
 	board_tab.focus_mode = Control.FOCUS_NONE
-	board_tab.custom_minimum_size = Vector2(0, 40)
-	board_tab.add_theme_font_size_override("font_size", 18)
+	board_tab.custom_minimum_size = Vector2(0, 30)
+	board_tab.add_theme_font_size_override("font_size", 15)
 	board_tab.pressed.connect(func() -> void: _set_tab(false))
 	tabs.add_child(board_tab)
 
 	quest_box = VBoxContainer.new()
-	quest_box.add_theme_constant_override("separation", 10)
+	quest_box.add_theme_constant_override("separation", 7)
 	box.add_child(quest_box)
 
 	quest_label = Label.new()
 	quest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	quest_label.add_theme_font_size_override("font_size", 16)
+	quest_label.add_theme_font_size_override("font_size", 13)
 	quest_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
 	quest_box.add_child(quest_label)
 
 	quest_button = Button.new()
 	quest_button.focus_mode = Control.FOCUS_NONE
-	quest_button.custom_minimum_size = Vector2(0, 42)
-	quest_button.add_theme_font_size_override("font_size", 18)
+	quest_button.custom_minimum_size = Vector2(0, 32)
+	quest_button.add_theme_font_size_override("font_size", 15)
 	quest_button.pressed.connect(_claim_relic)
 	quest_box.add_child(quest_button)
 
 	board_box = VBoxContainer.new()
-	board_box.add_theme_constant_override("separation", 10)
+	board_box.add_theme_constant_override("separation", 7)
 	box.add_child(board_box)
 
 	hunt_label = Label.new()
 	hunt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hunt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hunt_label.add_theme_font_size_override("font_size", 16)
+	hunt_label.add_theme_font_size_override("font_size", 13)
 	hunt_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
 	board_box.add_child(hunt_label)
 
 	hunt_button = Button.new()
 	hunt_button.focus_mode = Control.FOCUS_NONE
-	hunt_button.custom_minimum_size = Vector2(0, 42)
-	hunt_button.add_theme_font_size_override("font_size", 18)
+	hunt_button.custom_minimum_size = Vector2(0, 32)
+	hunt_button.add_theme_font_size_override("font_size", 15)
 	hunt_button.pressed.connect(_claim_hunt)
 	board_box.add_child(hunt_button)
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.add_theme_font_size_override("font_size", 15)
+	status_label.add_theme_font_size_override("font_size", 13)
 	status_label.add_theme_color_override("font_color", Color(0.78, 0.78, 0.82))
 	box.add_child(status_label)
 
 	var close := Button.new()
 	close.text = "Close"
 	close.focus_mode = Control.FOCUS_NONE
-	close.custom_minimum_size = Vector2(0, 42)
-	close.add_theme_font_size_override("font_size", 18)
+	close.custom_minimum_size = Vector2(0, 32)
+	close.add_theme_font_size_override("font_size", 15)
 	close.pressed.connect(func() -> void: _set_choosing(false))
 	box.add_child(close)
