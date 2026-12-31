@@ -527,7 +527,7 @@ func _build() -> void:
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(cards)
 
-	var player_card := _fighter_card("You", Color(0.95, 0.82, 0.25), true)
+	var player_card := _fighter_card(str(player.hero_name()), Color(0.95, 0.82, 0.25), true)
 	var enemy_card := _fighter_card("Bandit", Color(0.86, 0.28, 0.22), false)
 	cards.add_child(player_card.panel)
 	cards.add_child(enemy_card.panel)

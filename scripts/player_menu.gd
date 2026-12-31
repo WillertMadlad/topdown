@@ -13,6 +13,7 @@ var player: CharacterBody2D
 var dim: ColorRect
 var value_labels := {}
 var detail_labels := {}
+var title_label: Label
 var level_label: Label
 var debt_label: Label
 var exp_label: Label
@@ -131,6 +132,7 @@ func _set_open(show_menu: bool) -> void:
 
 
 func _refresh() -> void:
+	title_label.text = str(player.hero_name())
 	value_labels["strength"].text = _stat_text(player.strength, player.gear_bonus("strength"))
 	value_labels["speed"].text = _stat_text(player.speed, player.gear_bonus("speed"))
 	value_labels["vitality"].text = _stat_text(player.vitality, player.gear_bonus("vitality"))
@@ -204,12 +206,12 @@ func _build_menu() -> void:
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
 
-	var title := Label.new()
-	title.text = "Player"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 32)
-	title.add_theme_color_override("font_color", Color(0.96, 0.88, 0.58))
-	box.add_child(title)
+	title_label = Label.new()
+	title_label.text = "Player"
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_font_size_override("font_size", 32)
+	title_label.add_theme_color_override("font_color", Color(0.96, 0.88, 0.58))
+	box.add_child(title_label)
 
 	level_label = _centered_label("", 22, Color(0.96, 0.95, 0.92))
 	box.add_child(level_label)

@@ -61,6 +61,9 @@ func _ready() -> void:
 		var chest := get_node_or_null("TreasureChest")
 		if chest != null and chest.has_method("refresh"):
 			chest.refresh()
+	else:
+		get_node("Player").player_name = Save.pending_player_name
+		Save.pending_player_name = ""
 	_add_clock()
 
 

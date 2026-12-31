@@ -12,6 +12,8 @@ var slot_box: VBoxContainer
 var slot_buttons: Array[Button] = []
 var slot_mode := "load"
 var pending_delete := 0
+var name_box: VBoxContainer
+var name_edit: LineEdit
 
 
 func _ready() -> void:
@@ -72,7 +74,21 @@ func _set_open(show_menu: bool) -> void:
 
 
 func _start_new_game() -> void:
+	action_box.visible = false
+	slot_box.visible = false
+	name_box.visible = true
+	name_edit.text = ""
+	status_label.text = "Pick a Player name."
+	if name_edit.is_inside_tree():
+		name_edit.grab_focus()
+
+
+func _confirm_new_game() -> void:
 	var Save = preload("res://scripts/save_game.gd")
+	var chosen := name_edit.text.strip_edges()
+	if chosen == "":
+		chosen = "Hero"
+	Save.pending_player_name = chosen
 	Save.load_on_start = false
 	Save.active_slot = 0
 	get_tree().paused = false
@@ -97,6 +113,7 @@ func _delete_game() -> void:
 func _show_actions() -> void:
 	action_box.visible = true
 	slot_box.visible = false
+	name_box.visible = false
 	pending_delete = 0
 
 
@@ -105,6 +122,7 @@ func _show_slots(mode: String) -> void:
 	pending_delete = 0
 	action_box.visible = false
 	slot_box.visible = true
+	name_box.visible = false
 	var Save = preload("res://scripts/save_game.gd")
 	for slot in range(1, Save.SLOT_COUNT + 1):
 		slot_buttons[slot - 1].text = Save.summary(slot)
@@ -246,6 +264,33 @@ func _build() -> void:
 	back.custom_minimum_size = Vector2(360, 44)
 	back.pressed.connect(_show_actions)
 	slot_box.add_child(back)
+
+	name_box = VBoxContainer.new()
+	name_box.visible = false
+	name_box.add_theme_constant_override("separation", 12)
+	box.add_child(name_box)
+	var name_title := Label.new()
+	name_title.text = "Pick a Player Name"
+	name_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_title.add_theme_font_size_override("font_size", 20)
+	name_title.add_theme_color_override("font_color", Color(0.96, 0.88, 0.58))
+	name_box.add_child(name_title)
+	name_edit = LineEdit.new()
+	name_edit.placeholder_text = "Enter name"
+	name_edit.max_length = 16
+	name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_edit.custom_minimum_size = Vector2(360, 46)
+	name_edit.add_theme_font_size_override("font_size", 20)
+	name_edit.text_submitted.connect(func(_text: String) -> void: _confirm_new_game())
+	name_box.add_child(name_edit)
+	var start_button := _menu_button("Start")
+	start_button.custom_minimum_size = Vector2(360, 44)
+	start_button.pressed.connect(_confirm_new_game)
+	name_box.add_child(start_button)
+	var name_back := _menu_button("Back")
+	name_back.custom_minimum_size = Vector2(360, 44)
+	name_back.pressed.connect(_show_actions)
+	name_box.add_child(name_back)
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

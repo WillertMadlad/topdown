@@ -4,6 +4,7 @@ const SLOT_COUNT := 5
 static var load_on_start := false
 static var pending_slot := 1
 static var active_slot := 0
+static var pending_player_name := ""
 
 
 static func slot_path(slot: int) -> String:
@@ -48,6 +49,7 @@ static func save_player(player: Node, slot: int) -> bool:
 		"speed": player.speed,
 		"vitality": player.vitality,
 		"luck": player.luck,
+		"player_name": player.player_name,
 		"level": player.level,
 		"experience": player.experience,
 		"magic": player.magic,
@@ -98,6 +100,7 @@ static func apply_slot(player: Node, slot: int) -> bool:
 	player.speed = int(data.get("speed", player.speed))
 	player.vitality = int(data.get("vitality", player.vitality))
 	player.luck = int(data.get("luck", player.luck))
+	player.player_name = str(data.get("player_name", ""))
 	player.level = int(data.get("level", player.level))
 	player.experience = int(data.get("experience", player.experience))
 	player.mastery_level = int(data.get("mastery_level", player.mastery_level))

@@ -29,6 +29,7 @@ const DeathRules = preload("res://scripts/death_rules.gd")
 @export var luck := 6
 
 var level := 1
+var player_name := ""
 var experience := 0
 var magic := 0
 var mastery_level := 1
@@ -90,6 +91,10 @@ func set_two_handed(enabled: bool) -> void:
 
 func shield_allowed() -> bool:
 	return not two_handed
+
+
+func hero_name() -> String:
+	return player_name if player_name != "" else "Player"
 
 
 func combat_strength() -> int:
