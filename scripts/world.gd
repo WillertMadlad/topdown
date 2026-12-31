@@ -1001,12 +1001,12 @@ func _add_guild() -> void:
 	_add_signpost(Vector2(908, 478), "GUILD")
 	var guild := Area2D.new()
 	guild.name = "Guild"
-	guild.position = Vector2(877, 360)
+	guild.position = Vector2(877, 380)
 	guild.collision_layer = 0
 	guild.collision_mask = 1
 	var shape_node := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
-	shape.size = Vector2(110, 120)
+	shape.size = Vector2(110, 80)
 	shape_node.shape = shape
 	guild.add_child(shape_node)
 	guild.set_script(load("res://scripts/guild.gd"))
