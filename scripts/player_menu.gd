@@ -226,10 +226,12 @@ func _build_menu() -> void:
 	var energy_meter := _meter(Color(0.45, 0.78, 0.92))
 	energy_label = energy_meter.label
 	energy_bar = energy_meter.bar
+	_small_meter(energy_meter)
 	box.add_child(energy_meter.block)
 	var hunger_meter := _meter(Color(0.90, 0.62, 0.30))
 	hunger_label = hunger_meter.label
 	hunger_bar = hunger_meter.bar
+	_small_meter(hunger_meter)
 	box.add_child(hunger_meter.block)
 
 	var tabs := HBoxContainer.new()
@@ -637,6 +639,12 @@ func _meter(fill_color: Color) -> Dictionary:
 	bar.add_theme_stylebox_override("fill", fill)
 	block.add_child(bar)
 	return {"block": block, "label": label, "bar": bar}
+
+
+func _small_meter(meter: Dictionary) -> void:
+	meter.block.add_theme_constant_override("separation", 1)
+	meter.label.add_theme_font_size_override("font_size", 11)
+	meter.bar.custom_minimum_size = Vector2(0, 7)
 
 
 func _skill_block(skill_name: String, color: Color, active: bool, slot: String = "") -> Control:
