@@ -644,7 +644,8 @@ func _meter(fill_color: Color) -> Dictionary:
 func _small_meter(meter: Dictionary) -> void:
 	meter.block.add_theme_constant_override("separation", 1)
 	meter.label.add_theme_font_size_override("font_size", 11)
-	meter.bar.custom_minimum_size = Vector2(0, 7)
+	meter.bar.custom_minimum_size = Vector2(300, 7)
+	meter.bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 
 func _skill_block(skill_name: String, color: Color, active: bool, slot: String = "") -> Control:
