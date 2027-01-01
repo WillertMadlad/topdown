@@ -33,18 +33,45 @@ Rules for world changes:
 4. Dependency direction is one-way, no cycles: `world -> terrain/forest/dungeon/town/guild -> kit`, plus `terrain -> forest/dungeon` and `forest -> dungeon`. A new module may preload `Kit`, and anything downstream of it, but never something that preloads it (GDScript preload cycles fail to load).
 5. Everything in `_ready()` runs once at map load. Node names and order matter: other scripts find world nodes by name (`TreasureChest`, `Player`, `Clock`, enemies, ore rocks, rescuers...). Do not rename or reorder nodes that already exist.
 
+## The player is split by system
+
+`scripts/player.gd` is attached to the `Player` node. It keeps movement, camera, appearance, the base stats (`strength`, `speed`, `vitality`, `luck`), the combat flags (`health`, `magic`, `defending`, `in_combat`, `two_handed`, `player_name`, `rescuer`) and the combined combat stats (`combat_strength/speed/luck`, `defence_value`, `gear_bonus`, `mitigation_for`, `max_health`, `max_magic`, `move_speed`). Everything else lives in a system object the player owns:
+
+| File | Lines | Owns |
+|---|---|---|
+| `scripts/needs.gd` | ~160 | hunger, energy, exhaustion (`is_exhausted`), sleep (`sleep_hours`, `sleep_until_morning`), timed heals (`heal_effects`, `tick_heals`, `start_heal`) |
+| `scripts/progression.gd` | ~125 | five `SkillTrack`s — level, mastery, armor, mining, blacksmithing — and the level-up rules |
+| `scripts/inventory.gd` | ~200 | bag, equipped gear, buy/sell, equip/unequip, use items, spoils |
+| `scripts/finances.gd` | ~110 | coins, guild debt, the debt share taken from rewards, inn and house rent |
+| `scripts/quests.gd` | ~100 | relic quest state, goblin hunt turn-ins, guild rank ladder, relic chest state |
+| `scripts/world_clock.gd` | ~70 | day, minute of day, sky tint, travel time (`note_travel`) |
+
+How it fits together:
+
+- Each system is a `RefCounted` created in `player._init()` and reached as `player.needs`, `player.progression`, `player.inventory`, `player.finances`, `player.quest_log`, `player.clock`. The quest log is called `quest_log` because `player.quests` is the relic-quest dictionary.
+- Systems hold a back-reference `_p` to the player node and talk to each other only through it: `_p.coins`, `_p.max_health()`, `_p.needs.start_heal(...)`, `_p.clock.world_minutes()`, `_p.quest_log.promote_if_ready()`. Never preload a sibling system from another system (GDScript preload cycles); go through `_p`.
+- The rest of the game never touches the systems directly. The Facade section of `player.gd` — properties like `coins`, `hunger`, `level`, `bag`, `equipped`, `quests`, and thin forwarders like `advance_minutes()`, `try_buy()`, `pay_debt()`, `claim_hunt()` — keeps `player.X` working exactly as before. Property getters return the system's own containers (bag, equipped, heal_effects, quests, inn_room_until), so in-place mutation such as `player.bag.append(...)` or `player.equipped[slot] = ...` is what the caller sees.
+- `save_game.gd` serializes the player field by field through that facade.
+
+Rules:
+
+1. New player-facing behaviour goes in the owning system file, not in `player.gd`. Add a forwarder in the facade only if something outside the player calls it (`player.X`), next to the matching system.
+2. New persistent player state lives in the owning system. Add a facade property only when outside code needs `player.<name>`; then add the save/load line in `save_game.gd` as well.
+3. `player.gd` itself changes only for movement, camera, appearance, the base stats and the combined combat-stat formulas (which read gear from `inventory.equipped`, level from `progression`, exhaustion from `needs`).
+4. `world_clock.gd` is the only clock, even though the player owns the instance: read time as `player.day`, `player.minute_of_day`, `player.world_minutes()`, `player.advance_minutes(n)`. Do not add a second clock.
+
 ## File ownership
 
 Hot shared files — every feature wants them:
 
 | File | Lines | What lives there |
 |---|---|---|
-| `scripts/player.gd` | ~880 | player stats, movement, inventory hooks |
+| `scripts/player.gd` | ~530 | player facade (properties + forwarders) and combat stats — most player features add a line here, keep it small |
+| `scripts/save_game.gd` | ~220 | save slots, one save/load line per player field |
 | `scripts/player_menu.gd` | ~740 | player UI (stats, inventory, meters) |
 | `scripts/combat.gd` | ~700 | turn-based combat |
 | `scripts/items.gd` | ~680 | item definitions and data |
 | `scripts/world_kit.gd` | ~220 | world primitives shared by every area |
-| `scripts/save_game.gd` | ~220 | save slots, serialization |
 
 Rules:
 
@@ -73,6 +100,17 @@ diff before.txt after.txt      # must be empty
 ```
 
 It boots `scenes/main.tscn` for 4 frames and prints every node with class, name, position, z, script and layer. Write the dumps outside the repo (e.g. in your scratchpad); do not commit them.
+
+For a refactor of the player systems (`player.gd`, `needs.gd`, `progression.gd`, `inventory.gd`, `finances.gd`, `quests.gd`, `world_clock.gd`), `tools/player_harness.gd` drives the player through a deterministic scripted session (time, sleep, heals, buying, equipping, levelling, quests, guild rank, debts, rents, loot, dungeon exit, save JSON and a load round-trip) and dumps the state:
+
+```bash
+HARNESS_OUT=before.txt "$GODOT" --headless --path . --script res://tools/player_harness.gd
+# ...make the change...
+HARNESS_OUT=after.txt  "$GODOT" --headless --path . --script res://tools/player_harness.gd
+diff before.txt after.txt      # must be empty
+```
+
+It writes and deletes save slot 97 (outside the real 1..5 slots). Again, keep the dumps out of the repo.
 
 ## Finish with a report
 
