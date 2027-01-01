@@ -9,7 +9,29 @@ Godot 4.8 game (GDScript, GL Compatibility). All gameplay logic lives in `script
 - Never switch branches in your worktree, never `git checkout` / `git reset` / `git rebase` other branches, never write into another worktree's folder.
 - Do not push and do not merge into `main`. The integrator merges your branch after you report.
 - Commit in small, logical, imperative steps ("Add ...", "Fix ..."). In the commit body, list every shared file you touched (see below) and why.
-- If you create a new script, commit the sibling `scripts/<name>.gd.uid` that Godot generates (the headless boot below generates it). Never hand-write a `.uid`.
+- If you create a new script, commit the sibling `scripts/<name>.gd.uid` that Godot generates for it (run `"$GODOT" --headless --path . --import` to generate missing `.uid` files; the plain boot does not). Never hand-write a `.uid`.
+
+## The world is built by modules
+
+`scripts/world.gd` is attached to the `Main` node. Its `_ready()` calls the builder modules in a fixed order, then restores a pending save and adds the clock. Every builder is a `RefCounted` script of `static func`s; the first argument `w` is always the world root node. Builders spawn plain nodes (Polygon2D, StaticBody2D, Area2D, sprites...) onto `w`; there is no map editor data, the layout is the code.
+
+| File | Lines | What lives there |
+|---|---|---|
+| `scripts/world.gd` | ~70 | build order in `_ready`, save restore, clock. The only place to wire in a new build step |
+| `scripts/world_kit.gd` | ~220 | shared primitives: geometry/colour constants (`MAP_SIZE`, `WEST_EDGE`, `MAZE_*`, `HOUSE_WALL`...), `add_patch`, `add_block`, `add_wall`, `add_road`, `add_trail`, `add_signpost`, `add_stairs`, `add_stairs_mark`, `add_ladder_mark`, `add_planks`, `add_window`, `add_rug`, `add_shelf`, `add_plant`, `add_barrel`, `add_keeper`, `add_treasure_chest` |
+| `scripts/world_terrain.gd` | ~100 | ground, meadow (pond/tree/flower/fence), roads, the west bank, map borders, screen hints |
+| `scripts/world_forest.gd` | ~240 | east forest, edge forest, tree/bush/mushroom drawing, procedural tree textures (`TreeArt`) |
+| `scripts/world_dungeon.gd` | ~290 | dungeon maze, basement levels, maze carving (`carve_maze`, `maze_order`), ladder marks, dungeon vendor |
+| `scripts/world_town.gd` | ~290 | house, bed, shop, blacksmith, inn + inn basement + inn upstairs rooms |
+| `scripts/world_guild.gd` | ~110 | guild hall, guild hospital, rescuers, quest giver |
+
+Rules for world changes:
+
+1. An edit to a building or area goes in that area's function in the matching module (`add_shop` in `world_town.gd`, `add_dungeon_basement` in `world_dungeon.gd`, ...). Do not move code between modules.
+2. `world_kit.gd` is shared by every area. Only touch it to add/change a primitive that several areas need; never reformat or reorganise it.
+3. Adding a whole new area? Create `scripts/world_<area>.gd` following the same pattern (`extends RefCounted`, `static func add_<area>(w: Node2D)`, `const Kit = preload("res://scripts/world_kit.gd")`) and add one call in `world.gd` `_ready()` at the right point in the build order. Node order is draw order — later nodes draw on top; `add_ground` moves the ground to index 0.
+4. Dependency direction is one-way, no cycles: `world -> terrain/forest/dungeon/town/guild -> kit`, plus `terrain -> forest/dungeon` and `forest -> dungeon`. A new module may preload `Kit`, and anything downstream of it, but never something that preloads it (GDScript preload cycles fail to load).
+5. Everything in `_ready()` runs once at map load. Node names and order matter: other scripts find world nodes by name (`TreasureChest`, `Player`, `Clock`, enemies, ore rocks, rescuers...). Do not rename or reorder nodes that already exist.
 
 ## File ownership
 
@@ -17,11 +39,11 @@ Hot shared files — every feature wants them:
 
 | File | Lines | What lives there |
 |---|---|---|
-| `scripts/world.gd` | ~1300 | world layout, buildings, NPC/dungeon placement, interaction glue |
 | `scripts/player.gd` | ~880 | player stats, movement, inventory hooks |
 | `scripts/player_menu.gd` | ~740 | player UI (stats, inventory, meters) |
 | `scripts/combat.gd` | ~700 | turn-based combat |
 | `scripts/items.gd` | ~680 | item definitions and data |
+| `scripts/world_kit.gd` | ~220 | world primitives shared by every area |
 | `scripts/save_game.gd` | ~220 | save slots, serialization |
 
 Rules:
@@ -40,6 +62,17 @@ GODOT="C:/Users/Erik/Downloads/Godot_v4.8-stable_win64.exe/Godot_v4.8-stable_win
 ```
 
 Both runs take under a second and print nothing on success. The first compiles one script; the second loads the main scene and fails loudly on parse errors in anything it reaches. A new worktree re-imports into its own `.godot/` cache on first run (`--path . --import` if you need it up front; a few seconds). These checks do not exercise gameplay — in your final report say what you actually ran in the editor and what you did not.
+
+For a refactor that should not change what gets built (moving/renaming world code, splitting a function), prove it with the scene tree dump in `tools/dump_world_tree.gd`:
+
+```bash
+"$GODOT" --headless --path . --script res://tools/dump_world_tree.gd -- before.txt
+# ...make the change...
+"$GODOT" --headless --path . --script res://tools/dump_world_tree.gd -- after.txt
+diff before.txt after.txt      # must be empty
+```
+
+It boots `scenes/main.tscn` for 4 frames and prints every node with class, name, position, z, script and layer. Write the dumps outside the repo (e.g. in your scratchpad); do not commit them.
 
 ## Finish with a report
 
