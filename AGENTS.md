@@ -44,3 +44,24 @@ Both runs take under a second and print nothing on success. The first compiles o
 ## Finish with a report
 
 Reply with: what changed (files, one line each); which shared files you edited and what hunk; verification output; anything you deliberately left out or think the integrator must know.
+
+## Integrator: creating and merging workstreams
+
+New workstream (run from the trunk worktree):
+
+```bash
+git worktree add ../topdown-<task> -b bionic/<task> main
+```
+
+Then create one Bionic project whose working directory is `C:\Users\Erik\topdown-<task>` and run one session in it. One session per worktree — sessions in the same project share its working directory.
+
+Merging a finished branch:
+
+```bash
+# if main has moved since the branch started, bring it up to date first
+git -C ../topdown-<task> rebase main        # resolve, then re-run the checks, then commit
+git merge --no-ff bionic/<task>            # in the trunk worktree
+# re-run the boot check on main
+git worktree remove ../topdown-<task>
+git branch -d bionic/<task>
+```
